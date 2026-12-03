@@ -9,11 +9,14 @@
     "preview": "vite preview",
     "check": "tsc --noEmit",
     "mock": "node scripts/mock-tts.mjs",
-    "test": "node --experimental-strip-types --no-warnings scripts/check-wav.mjs"
+    "test": "node --experimental-strip-types --no-warnings scripts/check-wav.mjs && node --experimental-strip-types --no-warnings scripts/check-split.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^5.7.2",
     "vite": "^7.0.0"
+  },
+  "dependencies": {
+    "xlsx": "^0.18.5"
   }
 }

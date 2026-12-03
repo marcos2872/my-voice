@@ -30,6 +30,19 @@ export const pcmFromWav = (bytes: Uint8Array): Int16Array | null => {
   return null;
 };
 
+/** sample rate declarado no bloco fmt (0 se não achar) */
+export const sampleRateOf = (bytes: Uint8Array): number => {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let p = 12;
+  while (p + 8 <= bytes.length) {
+    const id = String.fromCharCode(bytes[p], bytes[p + 1], bytes[p + 2], bytes[p + 3]);
+    const size = dv.getUint32(p + 4, true);
+    if (id === "fmt ") return dv.getUint32(p + 12, true);
+    p += 8 + size + (size & 1);
+  }
+  return 0;
+};
+
 export function encodeWav(chunks: Int16Array[], sampleRate: number): Blob {
   const total = chunks.reduce((n, c) => n + c.length, 0);
   const buffer = new ArrayBuffer(44 + total * 2);

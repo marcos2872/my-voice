@@ -2,6 +2,8 @@ import { defineConfig } from "vite";
 
 // Para onde o dev server manda /v1 e /health. No compose, aponta para o serviço do motor.
 const target = process.env.TTS_URL || "http://127.0.0.1:8080";
+// API do estúdio (SQLite + arquivos). No compose, aponta para o serviço api.
+const apiTarget = process.env.API_URL || "http://127.0.0.1:8787";
 
 export default defineConfig({
   server: {
@@ -13,6 +15,7 @@ export default defineConfig({
     proxy: {
       "/v1": { target, changeOrigin: true },
       "/health": { target, changeOrigin: true },
+      "/api": { target: apiTarget, changeOrigin: true },
     },
   },
   build: {

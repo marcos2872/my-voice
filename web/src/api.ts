@@ -3,8 +3,9 @@
 //  - audiocpp:  audio.cpp GGUF (CPU / AMD Vulkan / NVIDIA)
 
 import { encodeWav, int16, isRiff, pcmFromWav } from "./wav";
+import { engineBody, type Engine, type GenRequest } from "./engine-body";
 
-export type Engine = "sglang" | "audiocpp";
+export type { Engine, GenRequest, Reference } from "./engine-body";
 
 export const ENGINE: Engine = (import.meta.env.VITE_TTS_ENGINE || "audiocpp") as Engine;
 // ids diferentes por motor: no audiocpp é o id do server.json, no SGLang é o modelo servido
@@ -14,64 +15,12 @@ export const MODEL_ID =
     : import.meta.env.VITE_TTS_MODEL || "higgs-tts";
 export const DEFAULT_SAMPLE_RATE = Number(import.meta.env.VITE_TTS_SAMPLE_RATE || 24000);
 
-export type Reference = { dataUrl: string; text: string };
-
-export type GenRequest = {
-  text: string;
-  temperature: number;
-  topP: number;
-  topK: number;
-  maxTokens: number;
-  seed: number | null;
-  format: string;
-  stream: boolean;
-  reference: Reference | null;
-};
-
 type Handler = {
   onPcm?: (chunk: Int16Array, sampleRate: number) => void;
   onStatus?: (msg: string) => void;
 };
 
-const body = (r: GenRequest, stream: boolean) => {
-  const shared: Record<string, unknown> = {
-    input: r.text,
-    response_format: stream ? "pcm" : r.format,
-  };
-  if (stream) shared.stream = true;
-
-  if (ENGINE === "sglang") {
-    Object.assign(shared, {
-      model: MODEL_ID,
-      temperature: r.temperature,
-      top_p: r.topP,
-      top_k: r.topK,
-      max_new_tokens: r.maxTokens,
-    });
-    if (r.seed !== null) shared.seed = r.seed;
-    if (r.reference) {
-      shared.references = [{ audio_path: r.reference.dataUrl, text: r.reference.text }];
-    }
-    return shared;
-  }
-
-  Object.assign(shared, {
-    model: MODEL_ID,
-    options: {
-      temperature: r.temperature,
-      top_p: r.topP,
-      top_k: r.topK,
-      max_tokens: r.maxTokens,
-      ...(r.seed !== null ? { seed: r.seed } : {}),
-    },
-  });
-  if (stream) shared.stream_format = "audio";
-  if (r.reference) {
-    shared.voice_ref = { type: "base64", data: r.reference.dataUrl };
-    shared.reference_text = r.reference.text;
-  }
-  return shared;
-};
+const body = (r: GenRequest, stream: boolean) => engineBody(ENGINE, MODEL_ID, r, stream);
 
 /**
  * Streams o áudio. Devolve o WAV final (o mesmo áudio já tocado) quando disponível,

@@ -4,3 +4,6 @@ dist/
 models/
 *.log
 .DS_Store
+
+# acervo do estúdio (SQLite + WAVs)
+data/

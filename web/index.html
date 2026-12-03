@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>my-voice · Higgs TTS 3</title>
+    <title>my-voice · estúdio de voz</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ctext y='26' font-size='26'%3E%F0%9F%8E%99%3C/text%3E%3C/svg%3E"
@@ -11,129 +11,7 @@
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header>
-      <h1>my-voice</h1>
-      <span class="sub">Higgs TTS 3 · 4B · Boson AI</span>
-      <span id="engine" class="badge"></span>
-      <button id="status" class="status" title="testar conexão">verificando…</button>
-    </header>
-
-    <main>
-      <section class="compose">
-        <div class="row spread">
-          <h2>Fala</h2>
-          <span class="hint">tags de entrega no início · pausas e efeitos no meio</span>
-        </div>
-        <label class="sr-only" for="text">Fala</label>
-        <textarea
-          id="text"
-          spellcheck="false"
-          placeholder="<|emotion:enthusiasm|>Digite a fala aqui. Clique nas tags ao lado para inserir no cursor."
-        ></textarea>
-
-        <div class="row">
-          <button id="generate" class="primary">Gerar áudio</button>
-          <button id="stop" disabled>Parar</button>
-          <span id="gen-status" class="muted"></span>
-        </div>
-
-        <details class="card">
-          <summary>Presets</summary>
-          <div id="presets" class="chips"></div>
-        </details>
-
-        <details class="card">
-          <summary>Voz de referência (clonagem)</summary>
-          <div class="ref">
-            <div class="row">
-              <select id="voice-select">
-                <option value="">sem referência (voz padrão)</option>
-              </select>
-              <button id="voice-delete" class="ghost" title="remover voz">remover</button>
-            </div>
-            <div class="row">
-              <input id="voice-file" type="file" accept="audio/wav,audio/x-wav,audio/mpeg,audio/flac,audio/*" />
-              <input id="voice-name" placeholder="nome da voz" />
-              <button id="voice-save" class="ghost">salvar</button>
-            </div>
-            <input id="voice-text" placeholder="transcrição da referência (melhora muito o clone)" />
-            <audio id="voice-preview" controls hidden></audio>
-            <p class="hint">WAV recomendado · até 5 MiB no motor audio.cpp</p>
-          </div>
-        </details>
-      </section>
-
-      <aside class="controls">
-        <section>
-          <h2>Emoção <span class="count" id="count-emotions">21</span></h2>
-          <div id="emotions" class="chips"></div>
-        </section>
-        <section>
-          <h2>Estilo <span class="count" id="count-styles">3</span></h2>
-          <div id="styles" class="chips"></div>
-        </section>
-        <section>
-          <h2>Prosódia</h2>
-          <div id="prosody"></div>
-        </section>
-        <section>
-          <h2>Efeitos <span class="count" id="count-sfx">9</span></h2>
-          <div id="sfx" class="chips"></div>
-          <p class="hint">insere a onomatopeia junto, como o modelo espera</p>
-        </section>
-
-        <section class="params">
-          <h2>Parâmetros</h2>
-          <div class="row">
-            <label for="temperature">temperatura <output id="temperature-out">0.8</output></label>
-            <input id="temperature" type="range" min="0" max="1.5" step="0.05" value="0.8" />
-          </div>
-          <div class="row">
-            <label for="top-p">top_p <output id="top-p-out">0.8</output></label>
-            <input id="top-p" type="range" min="0.1" max="1" step="0.05" value="0.8" />
-          </div>
-          <div class="row">
-            <label for="top-k">top_k</label>
-            <input id="top-k" type="number" min="1" max="200" step="1" value="30" />
-          </div>
-          <div class="row">
-            <label for="max-tokens">max tokens</label>
-            <input id="max-tokens" type="number" min="128" max="8192" step="64" value="2048" />
-          </div>
-          <div class="row">
-            <label for="seed">seed</label>
-            <input id="seed" type="number" min="0" step="1" placeholder="aleatório" />
-            <button id="seed-dice" class="ghost" title="sortear seed">🎲</button>
-          </div>
-          <div class="row">
-            <label for="format">formato</label>
-            <select id="format">
-              <option value="wav">wav</option>
-              <option value="mp3">mp3</option>
-              <option value="flac">flac</option>
-              <option value="opus">opus</option>
-              <option value="aac">aac</option>
-            </select>
-          </div>
-          <label class="check"><input id="stream" type="checkbox" /> streaming ao vivo</label>
-        </section>
-      </aside>
-    </main>
-
-    <section class="output">
-      <div class="row spread">
-        <h2>Saída</h2>
-        <a id="download" download="my-voice.wav" hidden>baixar</a>
-      </div>
-      <audio id="player" controls></audio>
-      <div id="history"></div>
-    </section>
-
-    <footer>
-      Uso livre para criadores com crédito: “Este áudio foi criado com o Higgs Audio da Boson AI —
-      boson.ai/higgs-audio”. Pesquisa e uso não comercial; produção exige licença comercial.
-    </footer>
-
+    <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

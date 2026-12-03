@@ -10,9 +10,14 @@ pelo modelo.
   - **audio.cpp** (GGUF) — roda em **CPU**, **AMD (Vulkan)** e **NVIDIA (CUDA)**.
 
 ```
-navegador :5173  ──/v1, /health──▶  vite dev server  ──▶  tts-* :8080 | :8000
-      (UI + streaming Web Audio)         (proxy)            (motor do modelo)
+navegador :5173  ──/api──▶  api :8787  ──▶  data/ (SQLite + WAVs)
+      (UI + player)   │        (fila de lotes/multi, vozes, versões)
+                      └──/v1, /health──▶ tts-* :8080 | :8000  (motor do modelo)
 ```
+
+O navegador gera o áudio avulso direto no motor (pelo proxy do Vite) e manda o WAV
+para a API salvar; lote e multi-falante rodam na fila da API, então continuam mesmo
+com a aba fechada.
 
 ## Licença do modelo (leia)
 
@@ -27,7 +32,33 @@ O rodapé da UI já traz o crédito; mantenha-o.
 - Um dos: CPU com ~8 GB de RAM livre, GPU AMD com Vulkan, ou GPU NVIDIA com CUDA
 - O modelo oficial precisa de GPU NVIDIA (o cookbook usa 1×H100; 16–24 GB rodam os 4B com folga)
 
-## Começar
+## Rodar
+
+O estúdio tem três peças: `web` (UI), `api` (SQLite + arquivos em `./data`) e o motor.
+
+```bash
+# sem GPU: UI + API + motor falso
+docker compose --profile mock up --build
+# http://localhost:5173  ·  API em http://127.0.0.1:8787
+```
+
+Fora do container (o motor roda onde você preferir):
+
+```bash
+cd server && npm install && npm run dev     # :8787
+cd web && npm install && npm run dev        # :5173 (proxy /api → :8787, /v1 → :8080)
+```
+
+## Testes
+
+```bash
+cd web && npm run check && npm test         # wav + divisão de texto
+cd server && npm run check && npm run smoke  # voz, áudio, lote+ZIP, multi, MP3
+```
+
+O smoke sobe o motor falso e a API num diretório temporário: não toca no seu `data/`.
+
+## Começar (motor de verdade)
 
 ```bash
 cp .env.example .env        # ajuste TTS_URL e VITE_TTS_ENGINE ao motor escolhido
