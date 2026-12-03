@@ -82,6 +82,19 @@ apaga e baixa de novo.
 | `engines/sglang/*` | Imagem e entrypoint do SGLang |
 | `web/tsconfig.json` / `server/tsconfig.json` | `strict`, `noEmit`, `allowImportingTsExtensions` (server) |
 
+## Motores e hardware
+
+| Motor | Requisito | Observação |
+|---|---|---|
+| `audio.cpp` CPU | ~8 GB de RAM livre | o mais lento; serve para testar o fluxo |
+| `audio.cpp` Vulkan | GPU AMD (RADV/Vulkan) | usa `/dev/dri` e os GIDs `render`/`video` do host |
+| `audio.cpp` CUDA | GPU NVIDIA + CUDA 12 | o q8_0 roda em 8–12 GB de VRAM |
+| `sglang` | GPU NVIDIA (CUDA) | método oficial da Boson; o cookbook usa 1×H100, 16–24 GB rodam o 4B com folga. `HF_TOKEN` se o repo exigir |
+| `mock` | nada | sintetizador de teste, sem GPU e sem pesos |
+
+Espaço em disco: q8_0 ≈ 5,1 GB, bf16 ≈ 8,5 GB. O primeiro áudio após subir o motor é mais
+lento (carregamento do modelo, `lazy_load: true`); os seguintes saem em segundos.
+
 ## Constantes fixas no código
 
 | Constante | Valor | Onde |

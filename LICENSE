@@ -1,0 +1,34 @@
+MIT License
+
+Copyright (c) 2026 Marcos Brito
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+---
+
+Nota sobre terceiros (não altera a licença acima):
+
+- Os pesos do Higgs TTS 3 e os áudios gerados seguem a licença do modelo
+  (Boson AI): pesquisa e uso não comercial; produção exige licença comercial.
+  Atribuição recomendada: "Este áudio foi criado com o Higgs Audio da Boson AI —
+  https://www.boson.ai/higgs-audio".
+- As imagens de audio.cpp (ghcr.io/0xshug0/audio.cpp) e SGLang-Omni seguem as
+  licenças dos projetos de origem.
+- Dependências: fflate (MIT), xlsx/SheetJS (Apache-2.0), @breezystack/lamejs
+  (LGPL-3.0), Vite, TypeScript e @types/node (MIT).
