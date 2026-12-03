@@ -10,12 +10,26 @@ Nada sai da máquina: não há conta, nuvem ou upload externo.
 |---|---|---|---|---|
 | `web` | UI, rotas, player, montagem do texto com control tokens, geração avulsa | Vite 7 + TypeScript puro (sem framework) | `5173` | `api`, motor |
 | `api` | Vozes, áudios/versões, lotes, roteiros, projetos, prefs; fila de lote/multi; ZIP e MP3 | Node 24 · `node:http` · `node:sqlite` | `8787` | motor, `./data` |
-| `tts-vulkan` / `tts-cpu` / `tts-cuda` | Motor GGUF (audio.cpp) em CPU, AMD (Vulkan) ou NVIDIA | `ghcr.io/0xshug0/audio.cpp` | `8080` | pesos GGUF em `models/` |
+| `weights` | Baixa os pesos GGUF uma vez, com retomada (one-shot) | `node:24-alpine` + `fetch-model.mjs` | — | Hugging Face |
+| `tts-vulkan` / `tts-cpu` / `tts-cuda` | Motor GGUF (audio.cpp) em CPU, AMD (Vulkan) ou NVIDIA | `ghcr.io/0xshug0/audio.cpp` | `8080` | `weights`, pesos em `models/` |
 | `tts-sglang` | Motor oficial da Boson (CUDA) | SGLang-Omni | `8000` | pesos HF, `HF_TOKEN` |
 | `mock` | Motor falso (WAV/PCM/SSE) para desenvolver sem GPU | Node | `8080` | — |
 
 Perfis do compose: `cpu`, `cuda`, `vulkan`, `sglang`, `mock` — sobe **um** motor por vez.
-`web` e `api` sobem sempre.
+`web` e `api` sobem sempre; `weights` sobe nos perfis GGUF.
+
+### Download dos pesos
+
+| Perfil | Quem baixa | Quando | Retomada |
+|---|---|---|---|
+| `cpu` / `cuda` / `vulkan` | serviço `weights` (`engines/audiocpp/fetch-model.mjs`) | antes do motor, a cada `up` (sai em 1 s se o arquivo já existe) | sim, via `<arquivo>.part` + `Range` |
+| `sglang` | `engines/sglang/entrypoint.sh` (`hf download`) | no boot do container | sim, cache do `HF_HOME` |
+| `mock` | ninguém | — | — |
+
+O motor não depende de `depends_on` com condição: ele espera em loop até existir algum
+`/models/*/*.gguf` e só então chama o dispatcher da imagem
+(`/app/entrypoint.sh server --config /cfg/server.json --backend …`). O carregamento do
+modelo é preguiçoso (`lazy_load: true`), então o primeiro áudio é mais lento.
 
 ## Diagrama
 

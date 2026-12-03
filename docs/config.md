@@ -31,13 +31,20 @@ Node), ambas lidas do `.env` pelo compose, mais as do **motor**.
 
 | Variável | Descrição | Padrão | Perfil |
 |---|---|---|---|
-| `HF_TOKEN` | Token do Hugging Face para baixar os pesos | — | `sglang` |
+| `HF_TOKEN` | Token do Hugging Face (repo gated) | — | `sglang`, `weights` |
+| `TTS_REPO` | Repositório dos pesos GGUF | `audio-cpp/audio.cpp-gguf` | `weights` |
+| `TTS_MODEL_FILE` | Arquivo GGUF a baixar | `Higgs-Audio-v3-TTS-4B-GGUF/higgs-audio-v3-tts-4b-q8_0.gguf` | `weights` |
+| `TTS_FORCE_DOWNLOAD` | `1` apaga e baixa de novo | `0` | `weights` |
 | `SGLANG_MODEL` | Repositório do modelo | `bosonai/higgs-tts-3-4b` | `sglang` |
 | `RENDER_GID` / `VIDEO_GID` | Grupos do `/dev/dri` do host | `105` / `39` | `vulkan` |
 
 Perfis: `mock`, `cpu`, `vulkan`, `cuda`, `sglang` — o `web` e a `api` sobem sempre,
 o motor é escolhido por perfil. `TTS_URL` precisa apontar para o serviço do perfil
 escolhido (`http://tts-vulkan:8080`, `http://mock:8080`…).
+
+Nos perfis GGUF (`cpu`, `cuda`, `vulkan`) o serviço `weights` roda antes do motor e baixa
+`TTS_MODEL_FILE` para `./models`; o motor espera o arquivo aparecer. `TTS_FORCE_DOWNLOAD=1`
+apaga e baixa de novo.
 
 ## Portas
 
@@ -70,6 +77,7 @@ escolhido (`http://tts-vulkan:8080`, `http://mock:8080`…).
 | `compose.yaml` | Serviços, perfis, portas, volumes |
 | `web/vite.config.ts` | Proxies `/api`, `/v1`, `/health`; polling opcional |
 | `server/Dockerfile` | Imagem da api (espelha o layout do repo para importar `web/src/*`) |
+| `engines/audiocpp/fetch-model.mjs` | Download dos pesos GGUF com retomada (usado pelo serviço `weights`) |
 | `engines/audiocpp/server.json` | Modelo GGUF, device, threads, `lazy_load` |
 | `engines/sglang/*` | Imagem e entrypoint do SGLang |
 | `web/tsconfig.json` / `server/tsconfig.json` | `strict`, `noEmit`, `allowImportingTsExtensions` (server) |

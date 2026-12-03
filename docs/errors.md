@@ -74,5 +74,6 @@ mensagem em toast ou no bloco de status da tela; o servidor loga uma linha por r
 | Request falhou | `docker compose logs api` — uma linha por request com status e ms |
 | Erro do modelo | `docker compose logs tts-vulkan` (ou o perfil ativo) |
 | Fila parada | `GET /api/health` → `queue.busy/pending` |
+| Motor preso em “aguardando os pesos” | `docker compose logs weights` (download em curso) e `docker compose ps -a \| grep weights` |
 | Estado do acervo | `GET /api/stats`, `data/studio.db` |
 | Regressão de fluxo | `cd server && npm run smoke` (roda tudo num diretório temporário) |

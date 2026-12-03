@@ -39,6 +39,23 @@ services:
       - ./web:/app:z
       - web_node_modules:/app/node_modules
 
+  # baixa os pesos GGUF uma vez antes do motor subir. Idempotente: se o arquivo já
+  # existe, sai em 1s; se o download foi interrompido, retoma do .part.
+  weights:
+    image: node:24-alpine
+    profiles: ["cpu", "cuda", "vulkan"]
+    environment:
+      MODELS_DIR: /models
+      MODEL_REPO: ${TTS_REPO:-audio-cpp/audio.cpp-gguf}
+      MODEL_FILE: ${TTS_MODEL_FILE:-Higgs-Audio-v3-TTS-4B-GGUF/higgs-audio-v3-tts-4b-q8_0.gguf}
+      HF_TOKEN: ${HF_TOKEN:-}
+      FORCE: ${TTS_FORCE_DOWNLOAD:-0}
+    volumes:
+      - ./models:/models:z
+      - ./engines/audiocpp:/scripts:ro,z
+    command: ["node", "/scripts/fetch-model.mjs"]
+    restart: "no"
+
   # método oficial da Boson (SGLang-Omni) - exige GPU NVIDIA com CUDA
   tts-sglang:
     profiles: ["sglang"]
@@ -65,7 +82,16 @@ services:
   tts-cpu:
     profiles: ["cpu"]
     image: ghcr.io/0xshug0/audio.cpp:full-cpu
-    command: ["server", "--config", "/cfg/server.json", "--backend", "cpu"]
+    depends_on: [weights]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        until ls /models/*/*.gguf >/dev/null 2>&1; do
+          echo "[tts] aguardando os pesos em /models (serviço weights)…"
+          sleep 5
+        done
+        exec /app/entrypoint.sh server --config /cfg/server.json --backend cpu
     volumes: &tts-volumes
       - ./engines/audiocpp:/cfg:ro,z
       - ./models:/models:ro,z
@@ -75,7 +101,16 @@ services:
   tts-cuda:
     profiles: ["cuda"]
     image: ghcr.io/0xshug0/audio.cpp:full-cuda12
-    command: ["server", "--config", "/cfg/server.json", "--backend", "cuda"]
+    depends_on: [weights]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        until ls /models/*/*.gguf >/dev/null 2>&1; do
+          echo "[tts] aguardando os pesos em /models (serviço weights)…"
+          sleep 5
+        done
+        exec /app/entrypoint.sh server --config /cfg/server.json --backend cuda
     volumes: *tts-volumes
     ports: *tts-ports
     deploy:
@@ -89,7 +124,16 @@ services:
   tts-vulkan:
     profiles: ["vulkan"]
     image: ghcr.io/0xshug0/audio.cpp:full-vulkan
-    command: ["server", "--config", "/cfg/server.json", "--backend", "vulkan"]
+    depends_on: [weights]
+    entrypoint:
+      - sh
+      - -c
+      - |
+        until ls /models/*/*.gguf >/dev/null 2>&1; do
+          echo "[tts] aguardando os pesos em /models (serviço weights)…"
+          sleep 5
+        done
+        exec /app/entrypoint.sh server --config /cfg/server.json --backend vulkan
     volumes: *tts-volumes
     ports: *tts-ports
     devices:

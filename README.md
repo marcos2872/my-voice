@@ -40,7 +40,8 @@ O rodapé da UI já traz o crédito; mantenha-o.
 
 ## Rodar
 
-O estúdio tem três peças: `web` (UI), `api` (SQLite + arquivos em `./data`) e o motor.
+O estúdio tem quatro peças: `web` (UI), `api` (SQLite + arquivos em `./data`), o motor e
+o `weights`, que baixa os pesos uma vez.
 
 ```bash
 # sem GPU: UI + API + motor falso
@@ -76,12 +77,21 @@ API — serve para trabalhar na UI sem baixar 5 GB de pesos.
 
 ### CPU / AMD / NVIDIA com GGUF (audio.cpp)
 
+Os pesos (5,1 GB) são baixados **automaticamente** na primeira subida: o serviço
+`weights` roda antes do motor, e o motor espera o arquivo aparecer em `models/`.
+Se o download cair, a próxima subida retoma de onde parou (`.part`).
+
 ```bash
-# pesos (5.1 GB, q8_0). o bf16 também funciona: troque o nome no server.json
-mkdir -p models/Higgs-Audio-v3-TTS-4B-GGUF
-hf download audio-cpp/audio.cpp-gguf \
-  --include "Higgs-Audio-v3-TTS-4B-GGUF/*" \
-  --local-dir models
+# escolher outro arquivo/repo (ex.: bf16) ou forçar o re-download
+TTS_MODEL_FILE=Higgs-Audio-v3-TTS-4B-GGUF/higgs-audio-v3-tts-4b-bf16.gguf docker compose --profile vulkan up
+TTS_FORCE_DOWNLOAD=1 docker compose --profile vulkan up
+```
+
+Rodando fora do Docker, baixe à mão (ou use o mesmo script):
+
+```bash
+node engines/audiocpp/fetch-model.mjs                      # MODELS_DIR=./models por padrão
+# equivalente: hf download audio-cpp/audio.cpp-gguf --include "Higgs-Audio-v3-TTS-4B-GGUF/*" --local-dir models
 ```
 
 ```bash
