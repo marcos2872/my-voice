@@ -1,0 +1,86 @@
+# Configuração
+
+Três conjuntos de variáveis: as do **web** (Vite, em build/dev) e as da **api** (processo
+Node), ambas lidas do `.env` pelo compose, mais as do **motor**.
+
+## web (Vite)
+
+| Variável | Descrição | Tipo | Padrão | Obrigatória | Onde se usa |
+|---|---|---|---|---|---|
+| `VITE_TTS_ENGINE` | Motor: `audiocpp` ou `sglang` | `string` | `audiocpp` | Não | `web/src/api.ts` (monta o payload) |
+| `VITE_TTS_MODEL` | Id do modelo no `server.json` do audio.cpp | `string` | `higgs-tts` | Não | `web/src/api.ts` |
+| `VITE_SGLANG_MODEL` | Modelo servido pelo SGLang | `string` | `bosonai/higgs-tts-3-4b` | Não | `web/src/api.ts` |
+| `VITE_TTS_SAMPLE_RATE` | Taxa nativa do Higgs | `number` | `24000` | Não | `web/src/api.ts` (fallback de duração) |
+| `VITE_USE_POLLING` | `1` liga watcher por polling | `0 \| 1` | `0` | Não | `web/vite.config.ts` (bind mount sem inotify) |
+| `TTS_URL` | Destino do proxy `/v1` e `/health` | `url` | `http://127.0.0.1:8080` | Não | `web/vite.config.ts` |
+| `API_URL` | Destino do proxy `/api` | `url` | `http://127.0.0.1:8787` | Não | `web/vite.config.ts` |
+
+## api
+
+| Variável | Descrição | Tipo | Padrão | Obrigatória | Onde se usa |
+|---|---|---|---|---|---|
+| `PORT` | Porta HTTP | `number` | `8787` | Não | `server/src/main.ts` |
+| `DATA_DIR` | Raiz do acervo (SQLite + WAVs) | `path` | `./data` | Não | `server/src/db.ts` |
+| `TTS_URL` | Base do motor | `url` | `http://127.0.0.1:8080` | Não | `server/src/engine.ts` |
+| `TTS_ENGINE` | `audiocpp` ou `sglang` | `string` | `VITE_TTS_ENGINE` → `audiocpp` | Não | `server/src/engine.ts` |
+| `TTS_MODEL` | Id do modelo | `string` | `higgs-tts` (ou o do SGLang) | Não | `server/src/engine.ts` |
+| `TTS_SAMPLE_RATE` | Taxa usada ao empacotar PCM cru | `number` | `24000` | Não | `server/src/engine.ts` |
+| `NODE_ENV` | `production` na imagem | `string` | — | Não | Dockerfile |
+
+## Motor e compose
+
+| Variável | Descrição | Padrão | Perfil |
+|---|---|---|---|
+| `HF_TOKEN` | Token do Hugging Face para baixar os pesos | — | `sglang` |
+| `SGLANG_MODEL` | Repositório do modelo | `bosonai/higgs-tts-3-4b` | `sglang` |
+| `RENDER_GID` / `VIDEO_GID` | Grupos do `/dev/dri` do host | `105` / `39` | `vulkan` |
+
+Perfis: `mock`, `cpu`, `vulkan`, `cuda`, `sglang` — o `web` e a `api` sobem sempre,
+o motor é escolhido por perfil. `TTS_URL` precisa apontar para o serviço do perfil
+escolhido (`http://tts-vulkan:8080`, `http://mock:8080`…).
+
+## Portas
+
+| Porta | Serviço | Exposição |
+|---|---|---|
+| `5173` | web (Vite) | `0.0.0.0` (rede local) |
+| `8787` | api | `127.0.0.1` |
+| `8080` | motor audio.cpp / mock | `127.0.0.1` |
+| `8000` | motor SGLang | `0.0.0.0` |
+
+## Scripts
+
+| Onde | Script | O que faz |
+|---|---|---|
+| `web` | `npm run dev` | Vite em `:5173` com HMR |
+| `web` | `npm run build` | `tsc --noEmit` + bundle em `dist/` |
+| `web` | `npm run check` | Só a checagem de tipos |
+| `web` | `npm test` | `check-wav.mjs` + `check-split.mjs` (Node com type stripping) |
+| `web` | `npm run mock` | Sobe só o motor falso na `:8080` |
+| `server` | `npm run dev` | `node --watch src/main.ts` |
+| `server` | `npm start` | `node src/main.ts` |
+| `server` | `npm run check` | `tsc --noEmit` |
+| `server` | `npm run smoke` | Sobe mock + api em diretório temporário e exercita os fluxos |
+
+## Arquivos de configuração
+
+| Arquivo | Papel |
+|---|---|
+| `.env` / `.env.example` | Variáveis do compose (motor, proxies, perfil) |
+| `compose.yaml` | Serviços, perfis, portas, volumes |
+| `web/vite.config.ts` | Proxies `/api`, `/v1`, `/health`; polling opcional |
+| `server/Dockerfile` | Imagem da api (espelha o layout do repo para importar `web/src/*`) |
+| `engines/audiocpp/server.json` | Modelo GGUF, device, threads, `lazy_load` |
+| `engines/sglang/*` | Imagem e entrypoint do SGLang |
+| `web/tsconfig.json` / `server/tsconfig.json` | `strict`, `noEmit`, `allowImportingTsExtensions` (server) |
+
+## Constantes fixas no código
+
+| Constante | Valor | Onde |
+|---|---|---|
+| Limite de corpo HTTP | 32 MiB | `server/src/main.ts` |
+| Amostra de voz | até 8 MiB | `server/src/routes/voices.ts` |
+| Trecho de geração avulsa | 600 caracteres | `web/src/gen.ts` |
+| Fala de roteiro | até 1.200 caracteres | `server/src/routes/scripts.ts` |
+| Retenção do acervo | 10…5000, padrão 300 | `server/src/db.ts` |
+| Timeout do motor | 300 s (fila) / 3 s (health) | `server/src/engine.ts` |

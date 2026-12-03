@@ -19,6 +19,12 @@ O navegador gera o áudio avulso direto no motor (pelo proxy do Vite) e manda o 
 para a API salvar; lote e multi-falante rodam na fila da API, então continuam mesmo
 com a aba fechada.
 
+## Documentação
+
+O catálogo técnico completo está em [`docs/index.md`](docs/index.md): arquitetura, API,
+models, rotas, componentes, estado, fila, configuração, segurança, erros, guia de uso e
+os ADRs (0001–0006).
+
 ## Licença do modelo (leia)
 
 Higgs TTS 3 é research / non-commercial. Criadores de conteúdo podem usar e monetizar
