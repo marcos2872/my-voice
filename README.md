@@ -101,7 +101,7 @@ pausas e `sfx` **exatamente onde acontecem**, e todo `sfx` colado à onomatopeia
 | parâmetros | no topo (`temperature`, `top_k`, `top_p`, `max_new_tokens`, `seed`) | dentro de `options` (`temperature`, `top_k`, `top_p`, `max_tokens`, `seed`) |
 | referência | `references: [{audio_path, text}]` | `voice_ref: {type:"base64", data}` + `reference_text` |
 | streaming | `stream:true` + `response_format:"pcm"` (PCM cru) | `stream:true` + `response_format:"pcm"` + `stream_format:"audio"` |
-| id do modelo | implícito no servidor | obrigatório (`higgs-tts`) |
+| id do modelo | `bosonai/higgs-tts-3-4b` (`VITE_SGLANG_MODEL`) | obrigatório, `higgs-tts` (`VITE_TTS_MODEL`) |
 
 O cliente (`web/src/api.ts`) monta o corpo conforme `VITE_TTS_ENGINE` e aceita as três
 formas de resposta em stream: PCM cru, SSE com base64 (PCM ou WAV) e WAV inteiro.
@@ -119,6 +119,7 @@ web/                         Vite + TS puro
   src/db.ts                  IndexedDB (histórico, vozes)
   src/main.ts                UI
 web/scripts/mock-tts.mjs     motor falso para desenvolvimento
+web/scripts/check-wav.mjs    npm test: ida e volta do WAV, sem navegador
 ```
 
 ## Desempenho medido

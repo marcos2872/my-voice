@@ -5,7 +5,6 @@ export class PcmPlayer {
   private sources = new Set<AudioBufferSourceNode>();
   stopped = false;
   startedAt = 0;
-  firstAudioAt = 0;
   totalSeconds = 0;
 
   constructor(public sampleRate: number) {
@@ -16,14 +15,9 @@ export class PcmPlayer {
     return this.startedAt ? performance.now() - this.startedAt : 0;
   }
 
-  get firstAudioMs() {
-    return this.firstAudioAt ? this.firstAudioAt - this.startedAt : 0;
-  }
-
   push(pcm: Int16Array, sampleRate: number) {
     if (this.stopped) return;
     if (!this.startedAt) this.startedAt = performance.now();
-    if (!this.firstAudioAt) this.firstAudioAt = performance.now();
 
     const buffer = this.ctx.createBuffer(1, pcm.length, sampleRate);
     const out = buffer.getChannelData(0);
@@ -38,10 +32,6 @@ export class PcmPlayer {
     this.totalSeconds += buffer.duration;
     this.sources.add(src);
     src.onended = () => this.sources.delete(src);
-  }
-
-  get playing() {
-    return !this.stopped && this.ctx.currentTime < this.next;
   }
 
   get ctxSeconds() {

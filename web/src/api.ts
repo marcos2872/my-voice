@@ -2,11 +2,16 @@
 //  - sglang:    SGLang-Omni (método oficial, CUDA NVIDIA)
 //  - audiocpp:  audio.cpp GGUF (CPU / AMD Vulkan / NVIDIA)
 
+import { encodeWav, int16, isRiff, pcmFromWav } from "./wav";
+
 export type Engine = "sglang" | "audiocpp";
 
 export const ENGINE: Engine = (import.meta.env.VITE_TTS_ENGINE || "audiocpp") as Engine;
+// ids diferentes por motor: no audiocpp é o id do server.json, no SGLang é o modelo servido
 export const MODEL_ID =
-  import.meta.env.VITE_TTS_MODEL || (ENGINE === "sglang" ? "bosonai/higgs-tts-3-4b" : "higgs-tts");
+  ENGINE === "sglang"
+    ? import.meta.env.VITE_SGLANG_MODEL || "bosonai/higgs-tts-3-4b"
+    : import.meta.env.VITE_TTS_MODEL || "higgs-tts";
 export const DEFAULT_SAMPLE_RATE = Number(import.meta.env.VITE_TTS_SAMPLE_RATE || 24000);
 
 export type Reference = { dataUrl: string; text: string };
@@ -68,34 +73,6 @@ const body = (r: GenRequest, stream: boolean) => {
   return shared;
 };
 
-const int16 = (bytes: Uint8Array, into: Int16Array, offset: number) => {
-  // WAV 16-bit LE -> Int16Array
-  for (let i = 0; i < into.length; i++) {
-    const b = offset + i * 2;
-    into[i] = (bytes[b] | (bytes[b + 1] << 8)) << 16 >> 16;
-  }
-  return into;
-};
-
-const isRiff = (bytes: Uint8Array) =>
-  bytes.length > 11 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
-
-/** Extrai o primeiro bloco PCM de um WAV (fallback quando o motor manda WAV no SSE). */
-const pcmFromWav = (bytes: Uint8Array): Int16Array | null => {
-  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let p = 12;
-  while (p + 8 <= bytes.length) {
-    const id = String.fromCharCode(bytes[p], bytes[p + 1], bytes[p + 2], bytes[p + 3]);
-    const size = dv.getUint32(p + 4, true);
-    if (id === "data") {
-      const out = new Int16Array(Math.floor(size / 2));
-      return int16(bytes.subarray(p + 8, p + 8 + out.length * 2), out, 0);
-    }
-    p += 8 + size + (size & 1);
-  }
-  return null;
-};
-
 /**
  * Streams o áudio. Devolve o WAV final (o mesmo áudio já tocado) quando disponível,
  * ou null quando o motor não devolveu bytes decodificáveis.
@@ -146,7 +123,7 @@ export async function generate(
       if (pcm) push(pcm);
       return;
     }
-    push(int16(bytes, new Int16Array(Math.floor(bytes.length / 2)), 0));
+    push(int16(bytes, new Int16Array(Math.floor(bytes.length / 2))));
   };
 
   if (type.includes("event-stream")) {
@@ -197,7 +174,7 @@ export async function generate(
       } else {
         carry = null;
       }
-      if (usable) push(int16(bytes, new Int16Array(usable / 2), 0));
+      if (usable) push(int16(bytes, new Int16Array(usable / 2)));
     }
   }
 
@@ -213,33 +190,6 @@ async function* readAll(reader: ReadableStreamDefaultReader<Uint8Array>) {
     if (done) return;
     if (value) yield value;
   }
-}
-
-export function encodeWav(chunks: Int16Array[], sampleRate: number): Blob {
-  const total = chunks.reduce((n, c) => n + c.length, 0);
-  const buffer = new ArrayBuffer(44 + total * 2);
-  const dv = new DataView(buffer);
-  const str = (o: number, s: string) => {
-    for (let i = 0; i < s.length; i++) dv.setUint8(o + i, s.charCodeAt(i));
-  };
-  str(0, "RIFF");
-  dv.setUint32(4, 36 + total * 2, true);
-  str(8, "WAVE");
-  str(12, "fmt ");
-  dv.setUint32(16, 16, true);
-  dv.setUint16(20, 1, true);
-  dv.setUint16(22, 1, true);
-  dv.setUint32(24, sampleRate, true);
-  dv.setUint32(28, sampleRate * 2, true);
-  dv.setUint16(32, 2, true);
-  dv.setUint16(34, 16, true);
-  str(36, "data");
-  dv.setUint32(40, total * 2, true);
-  let o = 44;
-  for (const c of chunks) {
-    for (let i = 0; i < c.length; i++, o += 2) dv.setInt16(o, c[i], true);
-  }
-  return new Blob([buffer], { type: "audio/wav" });
 }
 
 export async function health(): Promise<{ ok: boolean; detail: string }> {

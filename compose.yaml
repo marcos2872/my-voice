@@ -11,6 +11,7 @@ services:
       TTS_URL: ${TTS_URL:-http://tts-cpu:8080}
       VITE_TTS_ENGINE: ${VITE_TTS_ENGINE:-audiocpp}
       VITE_TTS_MODEL: ${VITE_TTS_MODEL:-}
+      VITE_SGLANG_MODEL: ${VITE_SGLANG_MODEL:-}
       VITE_TTS_SAMPLE_RATE: ${VITE_TTS_SAMPLE_RATE:-24000}
       VITE_USE_POLLING: ${VITE_USE_POLLING:-0}
     ports:
@@ -50,7 +51,7 @@ services:
       - ./engines/audiocpp:/cfg:ro,z
       - ./models:/models:ro,z
     ports: &tts-ports
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
   tts-cuda:
     profiles: ["cuda"]
@@ -87,7 +88,7 @@ services:
     volumes:
       - ./web:/app:ro,z
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
 volumes:
   web_node_modules:

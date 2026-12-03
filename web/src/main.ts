@@ -75,6 +75,10 @@ function insert(snippet: string) {
   t.setSelectionRange(pos, pos);
 }
 
+$<HTMLSpanElement>("count-emotions").textContent = String(emotions.length);
+$<HTMLSpanElement>("count-styles").textContent = String(styles.length);
+$<HTMLSpanElement>("count-sfx").textContent = String(sfx.length);
+
 renderChips(el.emotions, emotions, "emotion");
 renderChips(el.styles, styles, "style");
 renderChips(el.sfx, sfx, "sfx");
@@ -153,6 +157,11 @@ el.voiceSelect.addEventListener("change", () => selectVoice(el.voiceSelect.value
 el.voiceFile.addEventListener("change", async () => {
   const file = el.voiceFile.files?.[0];
   if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    setStatus(`referência de ${Math.round(file.size / 1024 / 1024)} MiB — o motor aceita até 5 MiB`, true);
+    el.voiceFile.value = "";
+    return;
+  }
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();
     r.onload = () => resolve(String(r.result));
@@ -210,7 +219,7 @@ function useBlob(blob: Blob, name: string) {
 }
 
 async function renderHistory() {
-  const items = (await db.listHistory()).sort((a, b) => b.createdAt - a.createdAt).slice(0, 30);
+  const items = (await db.listHistory()).sort((a, b) => b.createdAt - a.createdAt).slice(0, db.LIMIT);
   el.history.innerHTML = "";
   if (!items.length) {
     el.history.innerHTML = '<p class="hint">Nada gerado ainda.</p>';
@@ -235,10 +244,16 @@ async function renderHistory() {
     const play = document.createElement("button");
     play.textContent = "▶";
     play.title = "ouvir";
-    play.addEventListener("click", () => useBlob(g.wav, `my-voice-${g.id}.wav`));
+    play.setAttribute("aria-label", "ouvir este áudio");
+    play.addEventListener("click", async () => {
+      const clip = await db.getClip(g.id);
+      if (clip) useBlob(clip, `my-voice-${g.id}.${g.ext}`);
+      else setStatus("o áudio desta geração não está mais no histórico", true);
+    });
     const reuse = document.createElement("button");
     reuse.textContent = "↺";
     reuse.title = "reusar texto e parâmetros";
+    reuse.setAttribute("aria-label", "reusar texto e parâmetros");
     reuse.addEventListener("click", () => {
       el.text.value = g.text;
       applyParams(g.params);
@@ -246,6 +261,7 @@ async function renderHistory() {
     const del = document.createElement("button");
     del.textContent = "×";
     del.title = "apagar";
+    del.setAttribute("aria-label", "apagar do histórico");
     del.addEventListener("click", async () => {
       await db.delHistory(g.id);
       void renderHistory();
@@ -283,6 +299,7 @@ function setBusy(busy: boolean) {
 }
 
 async function run() {
+  if (el.generate.disabled) return;
   const text = el.text.value.trim();
   if (!text) {
     setStatus("escreva a fala antes de gerar", true);
@@ -334,24 +351,31 @@ async function run() {
     setStatus(`ok · ${wall}s de geração${ms ? ` · ${fmtDur(ms)} de áudio` : ""}`);
 
     if (blob) {
-      const ext = req.stream ? "wav" : req.format;
+      const ext = req.stream ? "wav" : extFor(blob, req.format);
       useBlob(blob, `my-voice-${Date.now()}.${ext}`);
-      await db.putHistory({
-        id: db.uid(),
-        createdAt: Date.now(),
-        text,
-        engine: ENGINE,
-        params: {
-          temperature: req.temperature,
-          topP: req.topP,
-          topK: req.topK,
-          maxTokens: req.maxTokens,
-          seed: req.seed,
-        },
-        wav: blob,
-        ms,
-      });
-      void renderHistory();
+      try {
+        await db.putHistory(
+          {
+            id: db.uid(),
+            createdAt: Date.now(),
+            text,
+            engine: ENGINE,
+            params: {
+              temperature: req.temperature,
+              topP: req.topP,
+              topK: req.topK,
+              maxTokens: req.maxTokens,
+              seed: req.seed,
+            },
+            ms,
+            ext,
+          },
+          blob,
+        );
+        void renderHistory();
+      } catch (e) {
+        setStatus(`áudio ok, mas o histórico não salvou: ${(e as Error).message}`, true);
+      }
     } else {
       setStatus("o motor não devolveu áudio", true);
     }
@@ -363,6 +387,17 @@ async function run() {
     abort = null;
   }
 }
+
+const extByType: Record<string, string> = {
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/mpeg": "mp3",
+  "audio/flac": "flac",
+  "audio/ogg": "opus",
+  "audio/mp4": "aac",
+};
+
+const extFor = (blob: Blob, fallback: string) => extByType[blob.type] ?? fallback;
 
 function estimateMs(blob: Blob) {
   if (!blob.type.includes("wav")) return 0;
