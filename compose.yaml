@@ -1,0 +1,93 @@
+name: my-voice
+
+# web: Vite com hot reload (HMR atravessa o container)
+# tts-*: escolha UM motor por perfil -> docker compose --profile <cpu|vulkan|cuda|sglang|mock> up
+#        e ajuste TTS_URL no .env para o nome do serviço escolhido.
+
+services:
+  web:
+    build: ./web
+    environment:
+      TTS_URL: ${TTS_URL:-http://tts-cpu:8080}
+      VITE_TTS_ENGINE: ${VITE_TTS_ENGINE:-audiocpp}
+      VITE_TTS_MODEL: ${VITE_TTS_MODEL:-}
+      VITE_TTS_SAMPLE_RATE: ${VITE_TTS_SAMPLE_RATE:-24000}
+      VITE_USE_POLLING: ${VITE_USE_POLLING:-0}
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./web:/app:z
+      - web_node_modules:/app/node_modules
+
+  # método oficial da Boson (SGLang-Omni) - exige GPU NVIDIA com CUDA
+  tts-sglang:
+    profiles: ["sglang"]
+    build: ./engines/sglang
+    environment:
+      MODEL_PATH: ${SGLANG_MODEL:-bosonai/higgs-tts-3-4b}
+      HF_TOKEN: ${HF_TOKEN:-}
+      HF_HOME: /models/hf
+    volumes:
+      - ./models/hf:/models/hf:z
+    ports:
+      - "8000:8000"
+    shm_size: "32gb"
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # port GGUF do Higgs v3 (audio.cpp) - roda em CPU, AMD (Vulkan) e NVIDIA
+  tts-cpu:
+    profiles: ["cpu"]
+    image: ghcr.io/0xshug0/audio.cpp:full-cpu
+    command: ["server", "--config", "/cfg/server.json", "--backend", "cpu"]
+    volumes: &tts-volumes
+      - ./engines/audiocpp:/cfg:ro,z
+      - ./models:/models:ro,z
+    ports: &tts-ports
+      - "8080:8080"
+
+  tts-cuda:
+    profiles: ["cuda"]
+    image: ghcr.io/0xshug0/audio.cpp:full-cuda12
+    command: ["server", "--config", "/cfg/server.json", "--backend", "cuda"]
+    volumes: *tts-volumes
+    ports: *tts-ports
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  tts-vulkan:
+    profiles: ["vulkan"]
+    image: ghcr.io/0xshug0/audio.cpp:full-vulkan
+    command: ["server", "--config", "/cfg/server.json", "--backend", "vulkan"]
+    volumes: *tts-volumes
+    ports: *tts-ports
+    devices:
+      - /dev/dri
+    group_add:
+      - "${RENDER_GID:-105}"
+      - "${VIDEO_GID:-39}"
+
+  # motor falso, para desenvolver sem GPU
+  mock:
+    profiles: ["mock"]
+    image: node:22-alpine
+    working_dir: /app
+    command: ["node", "scripts/mock-tts.mjs"]
+    volumes:
+      - ./web:/app:ro,z
+    ports:
+      - "8080:8080"
+
+volumes:
+  web_node_modules:

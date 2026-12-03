@@ -1,0 +1,17 @@
+{
+  "host": "0.0.0.0",
+  "port": 8080,
+  "device": 0,
+  "threads": 8,
+  "lazy_load": true,
+  "max_loaded_models": 1,
+  "models": [
+    {
+      "id": "higgs-tts",
+      "family": "higgs_audio_tts",
+      "path": "/models/Higgs-Audio-v3-TTS-4B-GGUF/higgs-audio-v3-tts-4b-q8_0.gguf",
+      "task": "tts",
+      "mode": "streaming"
+    }
+  ]
+}

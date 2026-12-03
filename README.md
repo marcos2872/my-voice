@@ -1,0 +1,142 @@
+# my-voice
+
+Texto → fala com o **Higgs TTS 3 (4B, Boson AI)**: emoção, estilo, prosódia, pausas,
+efeitos sonoros e clonagem de voz por referência, tudo pelas tags inline documentadas
+pelo modelo.
+
+- **Front**: Vite + TypeScript puro (sem framework), HMR dentro do container.
+- **Motores**: o mesmo front fala com dois servidores que expõem `/v1/audio/speech`:
+  - **SGLang-Omni** — método oficial da Boson AI, só **NVIDIA/CUDA**.
+  - **audio.cpp** (GGUF) — roda em **CPU**, **AMD (Vulkan)** e **NVIDIA (CUDA)**.
+
+```
+navegador :5173  ──/v1, /health──▶  vite dev server  ──▶  tts-* :8080 | :8000
+      (UI + streaming Web Audio)         (proxy)            (motor do modelo)
+```
+
+## Licença do modelo (leia)
+
+Higgs TTS 3 é research / non-commercial. Criadores de conteúdo podem usar e monetizar
+com **atribuição**: “Este áudio foi criado com o Higgs Audio da Boson AI —
+https://www.boson.ai/higgs-audio”. Rodar como API/produto exige licença comercial.
+O rodapé da UI já traz o crédito; mantenha-o.
+
+## Requisitos
+
+- Docker (ou podman + docker compose)
+- Um dos: CPU com ~8 GB de RAM livre, GPU AMD com Vulkan, ou GPU NVIDIA com CUDA
+- O modelo oficial precisa de GPU NVIDIA (o cookbook usa 1×H100; 16–24 GB rodam os 4B com folga)
+
+## Começar
+
+```bash
+cp .env.example .env        # ajuste TTS_URL e VITE_TTS_ENGINE ao motor escolhido
+TTS_URL=http://mock:8080 docker compose --profile mock up   # http://localhost:5173, sem GPU
+```
+
+O perfil `mock` sobe o Vite com hot reload e um sintetizador de teste que fala a mesma
+API — serve para trabalhar na UI sem baixar 5 GB de pesos.
+
+### CPU / AMD / NVIDIA com GGUF (audio.cpp)
+
+```bash
+# pesos (5.1 GB, q8_0). o bf16 também funciona: troque o nome no server.json
+mkdir -p models/Higgs-Audio-v3-TTS-4B-GGUF
+hf download audio-cpp/audio.cpp-gguf \
+  --include "Higgs-Audio-v3-TTS-4B-GGUF/*" \
+  --local-dir models
+```
+
+```bash
+# CPU
+TTS_URL=http://tts-cpu:8080 docker compose --profile cpu up
+
+# AMD (Vulkan, usa /dev/dri do host)
+RENDER_GID=$(getent group render | cut -d: -f3) \
+VIDEO_GID=$(getent group video | cut -d: -f3) \
+TTS_URL=http://tts-vulkan:8080 docker compose --profile vulkan up
+
+# NVIDIA (GGUF)
+TTS_URL=http://tts-cuda:8080 docker compose --profile cuda up
+```
+
+O `engines/audiocpp/server.json` registra o modelo como `higgs-tts` em modo
+`streaming` — o mesmo id que `VITE_TTS_MODEL` usa. Para gerar arquivo sem streaming
+troque `"mode"` para `"offline"` (o servidor cria sessões separadas por modo).
+
+### NVIDIA com o método oficial (SGLang-Omni)
+
+```bash
+HF_TOKEN=hf_xxx TTS_URL=http://tts-sglang:8000 VITE_TTS_ENGINE=sglang \
+  docker compose --profile sglang up
+```
+
+O container é `hongccc/sglang-omni:dev` + `sglang-omni==0.2.0` (passos do cookbook
+oficial) e baixa os pesos para `models/hf` no primeiro start. A primeira subida
+compila kernels e demora.
+
+## O que a UI expõe
+
+| Capacidade | Onde |
+|---|---|
+| 21 emoções | `<\|emotion:*\|>` no início da frase |
+| 3 estilos (canto, grito, sussurro) | `<\|style:*\|>` |
+| 10 prosódias (velocidade ×4, tom ×2, expressividade ×2, pausas ×2) | `<\|prosody:*\|>` |
+| 9 efeitos sonoros | `<\|sfx:*\|>` + onomatopeia automática |
+| tags empilháveis e no meio da fala | texto livre |
+| clonagem zero-shot | áudio de referência + transcrição |
+| 100+ idiomas | automático pelo texto |
+| amostragem | temperatura, top_p, top_k, max tokens, seed |
+| formatos | wav (sempre); mp3/flac/opus/aac no SGLang |
+| streaming | PCM 16-bit 24 kHz tocado conforme chega |
+
+Regras de escrita das tags (do `PROMPTING.md` do modelo): entrega no **começo** da frase,
+pausas e `sfx` **exatamente onde acontecem**, e todo `sfx` colado à onomatopeia
+(`<|sfx:laughter|>Haha`). Os presets da UI mostram o padrão.
+
+## Como os dois motores diferem
+
+| | SGLang-Omni | audio.cpp |
+|---|---|---|
+| parâmetros | no topo (`temperature`, `top_k`, `top_p`, `max_new_tokens`, `seed`) | dentro de `options` (`temperature`, `top_k`, `top_p`, `max_tokens`, `seed`) |
+| referência | `references: [{audio_path, text}]` | `voice_ref: {type:"base64", data}` + `reference_text` |
+| streaming | `stream:true` + `response_format:"pcm"` (PCM cru) | `stream:true` + `response_format:"pcm"` + `stream_format:"audio"` |
+| id do modelo | implícito no servidor | obrigatório (`higgs-tts`) |
+
+O cliente (`web/src/api.ts`) monta o corpo conforme `VITE_TTS_ENGINE` e aceita as três
+formas de resposta em stream: PCM cru, SSE com base64 (PCM ou WAV) e WAV inteiro.
+
+## Estrutura
+
+```
+compose.yaml                 web + um motor por perfil (cpu, vulkan, cuda, sglang, mock)
+engines/sglang/Dockerfile    SGLang-Omni oficial
+engines/audiocpp/server.json config do servidor audio.cpp (GGUF)
+web/                         Vite + TS puro
+  src/tokens.ts              43 tags + presets (pt-BR)
+  src/api.ts                 corpo por motor + parser de stream
+  src/audio.ts               player PCM via Web Audio
+  src/db.ts                  IndexedDB (histórico, vozes)
+  src/main.ts                UI
+web/scripts/mock-tts.mjs     motor falso para desenvolvimento
+```
+
+## Desempenho medido
+
+Frases curtas (~2–4 s de áudio), GGUF q8_0, incluindo o primeiro carregamento quando indicado:
+
+| Backend | Hardware | Geração | RTF aprox. |
+|---|---|---|---|
+| Vulkan | Radeon RX 580 (8 GB) | 14.8 s na 1ª, 7.7 s na 2ª (2.6 s de áudio) | ~3–4× mais lento que tempo real |
+| CPU | 12 threads, sem GPU | 26 s na 1ª (3.3 s de áudio) | ~8× mais lento que tempo real |
+
+Streaming entrega o primeiro trecho bem antes do fim: `max_tokens` menor = resposta mais rápida.
+CUDA tende a ser várias vezes mais rápido que Vulkan; SGLang é o caminho de maior vazão.
+
+## Limites conhecidos
+
+- Referência inline no audio.cpp: até **5 MiB** e WAV é o formato garantido.
+- `mode: "streaming"` no audio.cpp não serve requisição offline no mesmo id.
+- O SGLang não tem backend ROCm/CPU para este modelo (roadmap do projeto).
+- O `:dev` das imagens SGLang anda com a `main`; para reprodutibilidade fixe o digest.
+- Sem GPU NVIDIA aqui: o caminho SGLang não foi executado, só o do audio.cpp/CPU.
