@@ -2,8 +2,8 @@
 // a geração avulsa continua no navegador, para tocar enquanto chega.
 
 import { DEFAULT_MAX_TOKENS, engineBody, type Engine, type Reference } from "../../web/src/engine-body.ts";
-import { splitText } from "../../web/src/split.ts";
-import { concat, encodeWav, parseWav } from "./wav.ts";
+import { planChunks } from "../../web/src/split.ts";
+import { concat, encodeWav, parseWav, silence } from "./wav.ts";
 
 export const TTS_URL = (process.env.TTS_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
 export const ENGINE = (process.env.TTS_ENGINE || process.env.VITE_TTS_ENGINE || "audiocpp") as Engine;
@@ -67,16 +67,17 @@ async function synthOne(o: SynthOpts): Promise<Buffer> {
 
 /** Divide o texto em trechos (como a UI) e emenda o PCM num WAV único. */
 export async function synth(o: SynthOpts): Promise<Buffer> {
-  const chunks = splitText(o.text, 600);
-  if (chunks.length <= 1) return synthOne(o);
+  const plan = planChunks(o.text, 600);
+  if (plan.length <= 1) return synthOne(o);
 
   const parts: Int16Array[] = [];
   let rate = 0;
-  for (const chunk of chunks) {
-    const parsed = parseWav(await synthOne({ ...o, text: chunk }));
+  for (const step of plan) {
+    const parsed = parseWav(await synthOne({ ...o, text: step.text }));
     if (!rate) rate = parsed.sampleRate;
     else if (parsed.sampleRate !== rate) throw new Error("motor devolveu sample rates diferentes");
     parts.push(parsed.pcm);
+    if (step.pauseAfterMs) parts.push(silence(step.pauseAfterMs, rate));
   }
   return encodeWav(concat(parts), rate);
 }

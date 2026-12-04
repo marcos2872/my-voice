@@ -4,7 +4,7 @@
 import { DEFAULT_MAX_TOKENS, DEFAULT_SAMPLE_RATE, generate, type GenRequest } from "./api";
 import { encodeWav, pcmFromWav, sampleRateOf } from "./wav";
 import { prefixFor, type Delivery } from "./delivery";
-import { splitText } from "./split";
+import { planChunks } from "./split";
 import { voiceReference } from "./store";
 
 export type GenInput = {
@@ -29,7 +29,7 @@ export async function synthesize(o: GenInput): Promise<GenResult> {
   if (!text.trim()) throw new Error("escreva a fala antes de gerar");
 
   const reference = o.voiceId ? await voiceReference(o.voiceId, o.voiceText ?? "") : null;
-  const chunks = splitText(text);
+  const plan = planChunks(text);
   const parts: Int16Array[] = [];
   let rate = 0;
 
@@ -42,10 +42,10 @@ export async function synthesize(o: GenInput): Promise<GenResult> {
     reference,
   } satisfies Omit<GenRequest, "text" | "format" | "stream">;
 
-  for (const [i, chunk] of chunks.entries()) {
-    o.onStatus?.(chunks.length > 1 ? `trecho ${i + 1}/${chunks.length}…` : "gerando…");
+  for (const [i, step] of plan.entries()) {
+    o.onStatus?.(plan.length > 1 ? `trecho ${i + 1}/${plan.length}…` : "gerando…");
     const wav = await generate(
-      { ...base, text: chunk, format: "wav", stream: false },
+      { ...base, text: step.text, format: "wav", stream: false },
       {},
       o.signal ?? new AbortController().signal,
     );
@@ -59,14 +59,14 @@ export async function synthesize(o: GenInput): Promise<GenResult> {
     if (chunkRate !== rate) throw new Error("motor devolveu sample rates diferentes");
 
     parts.push(pcm);
-    if (o.gapMs && i < chunks.length - 1) {
-      parts.push(new Int16Array(Math.round((o.gapMs / 1000) * chunkRate)));
-    }
+    // long_pause vira silêncio real; nos demais trechos usa a pausa escolhida
+    const pauseMs = i < plan.length - 1 ? step.pauseAfterMs || o.gapMs || 0 : 0;
+    if (pauseMs) parts.push(new Int16Array(Math.round((pauseMs / 1000) * chunkRate)));
   }
 
   const samples = parts.reduce((n, p) => n + p.length, 0);
   const wav = encodeWav(parts, rate || DEFAULT_SAMPLE_RATE);
-  return { wav, ms: Math.round((samples / (rate || DEFAULT_SAMPLE_RATE)) * 1000), chunks: chunks.length };
+  return { wav, ms: Math.round((samples / (rate || DEFAULT_SAMPLE_RATE)) * 1000), chunks: plan.length };
 }
 
 /** prévia de uma fala (multi-falante) sem persistir nada */

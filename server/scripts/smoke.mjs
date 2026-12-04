@@ -148,7 +148,12 @@ try {
   const batch = await post("/batches", {
     name: "Smoke lote",
     defaultVoiceId: voice.id,
-    lines: ["Chame um adulto para ajudar!", "Cachorro", "Papagaio", "Texto longo ".repeat(60)],
+    lines: [
+      "Chame um adulto para ajudar!",
+      "Cachorro",
+      "Papagaio",
+      "Texto longo ".repeat(30) + "<|prosody:long_pause|>" + "Fim do texto longo ".repeat(30),
+    ],
   });
   assert.equal(batch.total, 4);
   assert.equal(batch.status, "rascunho");
