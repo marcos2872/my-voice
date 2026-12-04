@@ -60,6 +60,31 @@ Os pesos (**5,1 GB**, q8_0) são baixados **automaticamente** na primeira subida
 serviço `weights`, com retomada se o download cair. O primeiro áudio demora mais
 (carregamento do modelo); os seguintes saem em segundos.
 
+### GPU NVIDIA no Docker (CUDA)
+
+Se `docker run --gpus all nvidia/cuda:12.4.0-base-ubuntu22.04 nvidia-smi` falhar com
+`failed to discover GPU vendor from CDI: no known GPU vendor found`, falta o NVIDIA
+Container Toolkit/CDI no host (o driver sozinho não basta). O script
+[`setup-cuda.sh`](setup-cuda.sh) instala o toolkit pelo repositório oficial, gera o
+spec CDI em `/etc/cdi/nvidia.yaml`, testa a GPU e sobe o perfil `cuda`:
+
+```bash
+./setup-cuda.sh                  # instala, testa e sobe (api + web + tts-cuda)
+./setup-cuda.sh --setup-only     # só instala e testa, sem subir o stack
+./setup-cuda.sh --restart-docker # se o teste falhar, reinicia o Docker
+                                 # (derruba os outros containers do host)
+```
+
+O script pede `sudo` e é idempotente; ele não reinicia o Docker por padrão. Antes de
+subir, confira que o `.env` aponta para o motor certo
+(`VITE_TTS_ENGINE=audiocpp` e `TTS_URL=http://tts-cuda:8080`).
+
+> [!NOTE]
+> VRAM importa: o Higgs q8_0 chega a ~6 GB (áudio curto) e ~9 GB (longo) em CUDA, e o
+> repositório só publica `q8_0` e `bf16`. Em GPUs com 4 GB (ex.: Quadro T1000) a
+> geração tende a falhar por OOM mesmo com a GPU visível ao Docker — nesse caso use o
+> perfil `cpu`.
+
 Fora do container: `cd server && npm install && npm run dev` (api em `:8787`) e
 `cd web && npm install && npm run dev` (`:5173`, proxies para a api e o motor).
 

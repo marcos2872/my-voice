@@ -52,7 +52,7 @@ apaga e baixa de novo.
 |---|---|---|
 | `5173` | web (Vite) | `0.0.0.0` (rede local) |
 | `8787` | api | `127.0.0.1` |
-| `8080` | motor audio.cpp / mock | `127.0.0.1` |
+| `8080` (ou `TTS_HOST_PORT`, padrão `18080`) | motor audio.cpp / mock | `127.0.0.1` — o valor antes de `:` é o host; dentro da rede compose o motor sempre escuta em `8080` |
 | `8000` | motor SGLang | `0.0.0.0` |
 
 ## Scripts

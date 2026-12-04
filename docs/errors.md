@@ -42,6 +42,7 @@ mensagem em toast ou no bloco de status da tela; o servidor loga uma linha por r
 | Mensagem | Origem | Resolução |
 |---|---|---|
 | `motor 500 — <detalhe>` | resposta não-2xx de `/v1/audio/speech` | veja o log do container `tts-*`; muitas vezes é OOM de VRAM |
+| `input is MP3, not WAV` | amostra de voz salva antes da conversão automática | reenvie a amostra (a api converte mp3/webm/ogg para WAV com ffmpeg) ou edite a voz trocando a referência |
 | `o motor não devolveu áudio` | resposta vazia ou sem WAV | confira se `TTS_URL` aponta para o motor do perfil ativo |
 | `WAV …/…bits não suportado (pcm 16)` | motor devolveu float/24 bits | use `response_format: wav` e motor GGUF/sglang compatível |
 | `WAV com N canais não suportado (mono)` | áudio estéreo | o Higgs gera mono; confira o motor |

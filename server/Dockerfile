@@ -8,7 +8,9 @@ COPY server ./server
 COPY web/src/engine-body.ts web/src/delivery.ts ./web/src/
 
 WORKDIR /app/server
-RUN (npm ci --omit=dev || npm install --omit=dev) && npm cache clean --force
+# ffmpeg converte amostras de voz mp3/webm/ogg para o WAV 24 kHz que o motor exige
+RUN apk add --no-cache ffmpeg \
+ && (npm ci --omit=dev || npm install --omit=dev) && npm cache clean --force
 
 ENV PORT=8787 DATA_DIR=/data NODE_ENV=production
 EXPOSE 8787

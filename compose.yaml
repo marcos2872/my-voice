@@ -95,13 +95,17 @@ services:
     volumes: &tts-volumes
       - ./engines/audiocpp:/cfg:ro,z
       - ./models:/models:ro,z
+    # porta do host configurável; a porta dentro da rede compose continua 8080
     ports: &tts-ports
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${TTS_HOST_PORT:-18080}:8080"
 
   tts-cuda:
     profiles: ["cuda"]
     image: ghcr.io/0xshug0/audio.cpp:full-cuda12
     depends_on: [weights]
+    environment:
+      # ggml pode estourar os 4 GB da T1000 usando memória unificada (host RAM).
+      GGML_CUDA_ENABLE_UNIFIED_MEMORY: "1"
     entrypoint:
       - sh
       - -c
@@ -151,7 +155,7 @@ services:
     volumes:
       - ./web:/app:ro,z
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${TTS_HOST_PORT:-18080}:8080"
 
 volumes:
   web_node_modules:

@@ -1,6 +1,8 @@
 // Arquivos em disco: um WAV por versão de áudio, uma referência por voz, cache de MP3.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AUDIO_DIR, MP3_DIR, VOICE_DIR } from "./db.ts";
 import { parseWav } from "./wav.ts";
@@ -56,21 +58,55 @@ export const msOfWav = (wav: Buffer) => {
 
 // ---------------------------------------------------------------- voz
 
+/** o motor (audio.cpp/SGLang) aceita referência em WAV; converte mp3/webm/etc. com ffmpeg */
+const isWav = (bytes: Buffer) =>
+  bytes.length >= 12 && bytes.toString("ascii", 0, 4) === "RIFF" && bytes.toString("ascii", 8, 12) === "WAVE";
+
+export function toWav(bytes: Buffer): Buffer {
+  if (isWav(bytes)) return bytes;
+  // saída em arquivo (não pipe): ffmpeg grava os tamanhos RIFF/data corretos,
+  // que o parser do motor exige. Em pipe ele escreve 0xffffffff (streaming).
+  // -map_metadata/-bitexact remove o chunk LIST/INFO: o parser do Higgs aceita
+  // somente fmt + data.
+  const dir = mkdtempSync(join(tmpdir(), "myvoice-wav-"));
+  const out = join(dir, "ref.wav");
+  try {
+    const r = spawnSync(
+      "ffmpeg",
+      ["-hide_banner", "-loglevel", "error", "-nostdin", "-i", "pipe:0", "-vn", "-ac", "1", "-ar", "24000", "-c:a", "pcm_s16le", "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact", "-f", "wav", "-y", out],
+      { input: bytes, maxBuffer: 64 * 1024 * 1024 },
+    );
+    if (r.error || r.status !== 0) {
+      throw new Error(`não consegui converter a amostra para WAV: ${(r.stderr?.toString() || r.error?.message || "ffmpeg falhou").trim()}`);
+    }
+    return readFileSync(out);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 export function saveVoiceRef(voiceId: string, dataUrl: string) {
-  const { bytes, mime } = fromDataUrl(dataUrl);
-  const ext = extOf(mime);
-  const rel = `${voiceId}.${ext}`;
-  writeFileSync(join(VOICE_DIR, rel), bytes);
-  return { path: rel, mime };
+  const { bytes } = fromDataUrl(dataUrl);
+  const wav = toWav(bytes);
+  const rel = `${voiceId}.wav`;
+  writeFileSync(join(VOICE_DIR, rel), wav);
+  return { path: rel, mime: "audio/wav", bytes: wav };
 }
 
 export const voiceRefDataUrl = (rel: string) => {
-  const ext = rel.split(".").pop() || "wav";
-  return toDataUrl(readFileSync(join(VOICE_DIR, rel)), MIME[ext] || "audio/wav");
+  const bytes = readFileSync(join(VOICE_DIR, rel));
+  if (isWav(bytes)) return toDataUrl(bytes, "audio/wav");
+  // amostras salvas antes da conversão automática: converte uma vez e guarda o cache
+  const cached = join(VOICE_DIR, `${rel}.wav`);
+  if (!existsSync(cached)) writeFileSync(cached, toWav(bytes));
+  return toDataUrl(readFileSync(cached), "audio/wav");
 };
 
 export const removeVoiceRef = (rel: string) => {
-  if (rel) rmSync(join(VOICE_DIR, rel), { force: true });
+  if (rel) {
+    rmSync(join(VOICE_DIR, rel), { force: true });
+    rmSync(join(VOICE_DIR, `${rel}.wav`), { force: true });
+  }
 };
 
 // ---------------------------------------------------------------- mp3

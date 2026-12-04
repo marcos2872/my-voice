@@ -227,7 +227,7 @@ function createVoice(reload: () => Promise<void>) {
     { class: "form" },
     h("div", { class: "row" }, recBtn, recHint),
     h("p", { class: "hint", text: "ou use um arquivo de áudio já gravado:" }),
-    field("Amostra de voz", file, "WAV de 5 a 15 s, sem música de fundo"),
+    field("Amostra de voz", file, "5 a 15 s, sem música (WAV/MP3/etc.: convertido para WAV)"),
     preview,
     field("Nome", name),
     field("Descrição", description),

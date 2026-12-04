@@ -2,7 +2,7 @@
 
 import { all, get, now, run, uid, VOICE_COLS } from "../db.ts";
 import { bad, binary, missing, need, route, type Route } from "../http.ts";
-import { fromDataUrl, removeVoiceRef, saveVoiceRef, voiceRefDataUrl } from "../files.ts";
+import { extOf, fromDataUrl, removeVoiceRef, saveVoiceRef, voiceRefDataUrl } from "../files.ts";
 import { parseWav } from "../wav.ts";
 
 type VoiceRow = {
@@ -55,7 +55,7 @@ export const voiceRoutes: Route[] = [
     const dataUrl = voiceRefDataUrl(voice.ref_path);
     const bytes = Buffer.from(dataUrl.split(",")[1], "base64");
     const mime = dataUrl.slice(5, dataUrl.indexOf(";"));
-    return binary(bytes, mime, `${voice.name}.${voice.ref_path.split(".").pop()}`);
+    return binary(bytes, mime, `${voice.name}.${extOf(mime)}`);
   }),
 
   route("POST", /^\/api\/voices$/, ({ body }) => {
@@ -65,16 +65,17 @@ export const voiceRoutes: Route[] = [
     const { bytes } = fromDataUrl(ref);
     if (bytes.length > MAX_REF_BYTES) throw bad("amostra grande demais (máx. 8 MiB)");
 
-    let refMs = 0;
-    try {
-      const wav = parseWav(bytes);
-      refMs = Math.round((wav.pcm.length / wav.sampleRate) * 1000);
-    } catch {
-      // mp3/flac: a duração fica sem medida, o motor ainda aceita a referência
-    }
-
     const id = uid();
     const saved = saveVoiceRef(id, ref);
+
+    let refMs = 0;
+    try {
+      const wav = parseWav(saved.bytes);
+      refMs = Math.round((wav.pcm.length / wav.sampleRate) * 1000);
+    } catch {
+      // amostra curta/inválida: segue sem duração medida
+    }
+
     run(
       `INSERT INTO voices (id, name, description, type, lang, favorite, archived, ref_path, ref_text, ref_ms, consent_at, seed, uses, created_at)
        VALUES (?,?,?,?,?,0,0,?,?,?,?,NULL,0,?)`,
