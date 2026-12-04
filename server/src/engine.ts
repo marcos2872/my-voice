@@ -1,8 +1,9 @@
 // Cliente do motor TTS (OpenAI-compatible). Usado pela fila (lote/multi);
 // a geração avulsa continua no navegador, para tocar enquanto chega.
 
-import { engineBody, type Engine, type Reference } from "../../web/src/engine-body.ts";
-import { encodeWav } from "./wav.ts";
+import { DEFAULT_MAX_TOKENS, engineBody, type Engine, type Reference } from "../../web/src/engine-body.ts";
+import { splitText } from "../../web/src/split.ts";
+import { concat, encodeWav, parseWav } from "./wav.ts";
 
 export const TTS_URL = (process.env.TTS_URL || "http://127.0.0.1:8080").replace(/\/+$/, "");
 export const ENGINE = (process.env.TTS_ENGINE || process.env.VITE_TTS_ENGINE || "audiocpp") as Engine;
@@ -23,7 +24,7 @@ export type SynthOpts = {
 };
 
 /** Gera um WAV único (sem stream) — é o que a fila precisa para salvar e concatenar. */
-export async function synth(o: SynthOpts): Promise<Buffer> {
+async function synthOne(o: SynthOpts): Promise<Buffer> {
   const body = engineBody(
     ENGINE,
     MODEL_ID,
@@ -32,7 +33,7 @@ export async function synth(o: SynthOpts): Promise<Buffer> {
       temperature: o.temperature ?? 0.8,
       topP: o.topP ?? 0.8,
       topK: o.topK ?? 30,
-      maxTokens: o.maxTokens ?? 2048,
+      maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,
       seed: o.seed ?? null,
       format: "wav",
       stream: false,
@@ -62,6 +63,22 @@ export async function synth(o: SynthOpts): Promise<Buffer> {
   const pcm = new Int16Array(usable / 2);
   for (let i = 0; i < pcm.length; i++) pcm[i] = bytes.readInt16LE(i * 2);
   return encodeWav(pcm, rate);
+}
+
+/** Divide o texto em trechos (como a UI) e emenda o PCM num WAV único. */
+export async function synth(o: SynthOpts): Promise<Buffer> {
+  const chunks = splitText(o.text, 600);
+  if (chunks.length <= 1) return synthOne(o);
+
+  const parts: Int16Array[] = [];
+  let rate = 0;
+  for (const chunk of chunks) {
+    const parsed = parseWav(await synthOne({ ...o, text: chunk }));
+    if (!rate) rate = parsed.sampleRate;
+    else if (parsed.sampleRate !== rate) throw new Error("motor devolveu sample rates diferentes");
+    parts.push(parsed.pcm);
+  }
+  return encodeWav(concat(parts), rate);
 }
 
 export async function engineHealth(): Promise<{ ok: boolean; detail: string }> {

@@ -6,6 +6,7 @@ import { encodeWav, int16, isRiff, pcmFromWav } from "./wav";
 import { engineBody, type Engine, type GenRequest } from "./engine-body";
 
 export type { Engine, GenRequest, Reference } from "./engine-body";
+export { DEFAULT_MAX_TOKENS } from "./engine-body";
 
 export const ENGINE: Engine = (import.meta.env.VITE_TTS_ENGINE || "audiocpp") as Engine;
 // ids diferentes por motor: no audiocpp é o id do server.json, no SGLang é o modelo servido

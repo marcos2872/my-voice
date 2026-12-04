@@ -21,7 +21,7 @@ repetir uma geração), zeradas no reload.
 | `temperature` | `number` | `0.8` | slider | `params.temperature` |
 | `topP` | `number` | `0.8` | slider | `params.topP` |
 | `topK` | `number` | `30` | input | `params.topK` |
-| `maxTokens` | `number` | `2048` | input | `params.maxTokens` |
+| `maxTokens` | `number` | `4096` | input | `params.maxTokens` |
 | `abort` | `AbortController \| null` | `null` | botão Parar | cancela a geração em andamento |
 
 O texto digitado **não** fica nesse estado: vive no `<textarea>` e só é lido no clique.

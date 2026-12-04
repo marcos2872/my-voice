@@ -148,9 +148,9 @@ try {
   const batch = await post("/batches", {
     name: "Smoke lote",
     defaultVoiceId: voice.id,
-    lines: ["Chame um adulto para ajudar!", "Cachorro", "Papagaio"],
+    lines: ["Chame um adulto para ajudar!", "Cachorro", "Papagaio", "Texto longo ".repeat(60)],
   });
-  assert.equal(batch.total, 3);
+  assert.equal(batch.total, 4);
   assert.equal(batch.status, "rascunho");
 
   await post(`/batches/${batch.id}/generate`, {});
@@ -158,7 +158,7 @@ try {
     const b = await json(`/batches/${batch.id}`);
     return b.status === "concluido" ? b : null;
   });
-  assert.equal(done.done, 3);
+  assert.equal(done.done, 4);
   assert.ok(done.lines.every((l) => l.audioId && l.durMs > 0), "cada fala virou um áudio");
 
   const zip = Buffer.from(await (await fetch(`${BASE}/batches/${batch.id}/zip`)).arrayBuffer());

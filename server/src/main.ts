@@ -22,18 +22,33 @@ const MAX_BODY = 32 * 1024 * 1024; // referência de voz e WAV chegam em base64
 
 function readBody(req: IncomingMessage, res: Ctx["res"]) {
   return new Promise<unknown>((resolve, reject) => {
+    req.on("error", (e) => reject(e));
+
+    // content-length declarado: recusa antes de ler/guardar os 32 MiB
+    const declared = Number(req.headers["content-length"] || 0);
+    if (declared > MAX_BODY) {
+      req.resume();
+      reject(new HttpError(413, "corpo grande demais"));
+      return;
+    }
+
     let size = 0;
+    let tooLarge = false;
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => {
+      if (tooLarge) return;
       size += chunk.length;
       if (size > MAX_BODY) {
+        tooLarge = true;
+        chunks.length = 0;
+        // não destrói o socket: o handler precisa enviar o 413 antes de fechar
         reject(new HttpError(413, "corpo grande demais"));
-        req.destroy();
         return;
       }
       chunks.push(chunk);
     });
     req.on("end", () => {
+      if (tooLarge) return;
       const raw = Buffer.concat(chunks).toString("utf8");
       if (!raw) return resolve(null);
       try {
@@ -42,7 +57,6 @@ function readBody(req: IncomingMessage, res: Ctx["res"]) {
         reject(new HttpError(400, "json inválido"));
       }
     });
-    req.on("error", (e) => reject(e));
     void res;
   });
 }

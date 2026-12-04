@@ -5,7 +5,7 @@ FROM node:24-alpine
 WORKDIR /app
 COPY server/package.json server/package-lock.json* ./server/
 COPY server ./server
-COPY web/src/engine-body.ts web/src/delivery.ts ./web/src/
+COPY web/src/engine-body.ts web/src/delivery.ts web/src/split.ts ./web/src/
 
 WORKDIR /app/server
 # ffmpeg converte amostras de voz mp3/webm/ogg para o WAV 24 kHz que o motor exige

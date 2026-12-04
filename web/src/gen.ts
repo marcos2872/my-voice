@@ -1,7 +1,7 @@
 // Geração no navegador: sem playback ao vivo — junta os trechos (~600 chars)
 // e devolve um WAV único para tocar só depois de pronto.
 
-import { DEFAULT_SAMPLE_RATE, generate, type GenRequest } from "./api";
+import { DEFAULT_MAX_TOKENS, DEFAULT_SAMPLE_RATE, generate, type GenRequest } from "./api";
 import { encodeWav, pcmFromWav, sampleRateOf } from "./wav";
 import { prefixFor, type Delivery } from "./delivery";
 import { splitText } from "./split";
@@ -37,7 +37,7 @@ export async function synthesize(o: GenInput): Promise<GenResult> {
     temperature: o.temperature ?? 0.8,
     topP: o.topP ?? 0.8,
     topK: o.topK ?? 30,
-    maxTokens: o.maxTokens ?? 2048,
+    maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,
     seed: o.seed ?? null,
     reference,
   } satisfies Omit<GenRequest, "text" | "format" | "stream">;

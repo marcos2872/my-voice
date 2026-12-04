@@ -6,6 +6,9 @@ export type Engine = "sglang" | "audiocpp";
 
 export type Reference = { dataUrl: string; text: string };
 
+// padrão seguro: 600 chars ~ 1.000 tokens de áudio; 32k levava o motor ao limite
+export const DEFAULT_MAX_TOKENS = 4096;
+
 export type GenRequest = {
   text: string;
   temperature: number;

@@ -64,8 +64,16 @@ services:
       MODEL_PATH: ${SGLANG_MODEL:-bosonai/higgs-tts-3-4b}
       HF_TOKEN: ${HF_TOKEN:-}
       HF_HOME: /models/hf
+      # a primeira subida compila FlashInfer/Torch: 600s (padrão) não basta
+      SGLANG_OMNI_STARTUP_TIMEOUT: ${SGLANG_OMNI_STARTUP_TIMEOUT:-3600}
+      # menos KV cache reservado -> espaço para ativações em entradas longas
+      SGLANG_MEM_FRACTION: ${SGLANG_MEM_FRACTION:-0.6}
+      # cache de compilação persistente (evita recompilar a cada restart)
+      TORCHINDUCTOR_CACHE_DIR: /root/.cache/torchinductor
+      TRITON_CACHE_DIR: /root/.cache/triton
     volumes:
       - ./models/hf:/models/hf:z
+      - sglang_cache:/root/.cache:z
     ports:
       - "8000:8000"
     shm_size: "32gb"
@@ -159,3 +167,4 @@ services:
 
 volumes:
   web_node_modules:
+  sglang_cache:

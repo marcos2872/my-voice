@@ -3,6 +3,7 @@
 import { api, blobToDataUrl } from "../store";
 import { setTitle } from "../layout";
 import { synthesize } from "../gen";
+import { DEFAULT_MAX_TOKENS } from "../engine-body";
 import { gaps, speeds, styles, tones } from "../delivery";
 import { emotions, presets, prosody, sfx, tag, type Tag } from "../tokens";
 import { play, playUrl } from "../player";
@@ -20,7 +21,7 @@ let seed: number | null = null;
 let temperature = 0.8;
 let topP = 0.8;
 let topK = 30;
-let maxTokens = 2048;
+let maxTokens = DEFAULT_MAX_TOKENS;
 
 export async function render(view: HTMLElement, _params: Record<string, string>, query: URLSearchParams) {
   setTitle("");
@@ -140,7 +141,7 @@ export async function render(view: HTMLElement, _params: Record<string, string>,
     range("temperatura", 0, 1.5, 0.05, temperature, (v) => { temperature = v; }),
     range("top_p", 0.1, 1, 0.05, topP, (v) => { topP = v; }),
     numberField("top_k", 1, 200, 1, topK, (v) => { topK = v; }),
-    numberField("max tokens", 128, 8192, 64, maxTokens, (v) => { maxTokens = v; }),
+    numberField("max tokens", 128, 32000, 64, maxTokens, (v) => { maxTokens = v; }),
     h(
       "div",
       { class: "field" },

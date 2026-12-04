@@ -10,4 +10,5 @@ fi
 exec sgl-omni serve \
   --model-path "$MODEL_PATH" \
   --host 0.0.0.0 \
-  --port "${PORT:-8000}"
+  --port "${PORT:-8000}" \
+  --mem-fraction-static "${SGLANG_MEM_FRACTION:-0.6}"
