@@ -85,8 +85,8 @@ só deixa os itens sem projeto. `ver acervo` abre o histórico filtrado.
 
 ## Preferências (`/preferencias`)
 
-Formato padrão dos downloads (WAV/MP3), retenção do acervo (áudios; os mais antigos saem
-com seus arquivos), estado da api/motor (modelo, endereço, fila, contagens) e a licença.
+Retenção do acervo (áudios; os mais antigos saem com seus arquivos, WAV e MP3), estado da
+api/motor (modelo, endereço, fila, contagens) e a licença.
 
 ## Atalhos e detalhes
 

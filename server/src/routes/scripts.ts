@@ -1,6 +1,6 @@
 // Multi-falante: roteiro [s1]/[s2], voz e nome por slot, pausa padrão e por fala.
 
-import { all, get, now, run, uid } from "../db.ts";
+import { all, get, now, run, tx, uid } from "../db.ts";
 import { bad, missing, route, type Route } from "../http.ts";
 import { enqueue } from "../queue.ts";
 import { parseScript, slotsIn, type Plate } from "../script.ts";
@@ -20,6 +20,13 @@ type SlotCfg = { voiceId?: string; displayName?: string };
 type ScriptLine = { id: string; slot: string; text: string; pauseMs: number | null; lineNo: number };
 
 const MAX_CHARS = 1200;
+const MAX_PAUSE_MS = 5000;
+
+/** a pausa vira silêncio em memória na geração: sem teto, um valor enorme derruba a api */
+const pauseMs = (value: unknown, fallback: number) => {
+  const n = Math.round(Number(value));
+  return Number.isFinite(n) ? Math.max(0, Math.min(MAX_PAUSE_MS, n)) : fallback;
+};
 
 const linesOf = (scriptId: string): ScriptLine[] =>
   all<{ id: string; slot: string; text: string; pause_ms: number | null; line_no: number }>(
@@ -45,6 +52,16 @@ const safeSlots = (raw: string): Record<string, SlotCfg> => {
 const pendings = (slots: Record<string, SlotCfg>, lines: ScriptLine[]) =>
   lines.filter((l) => !l.slot || !slots[l.slot]?.voiceId).map((l) => l.lineNo);
 
+/** valida antes de qualquer escrita: roteiro inválido não vira linha órfã na lista */
+const parseText = (text: string): Plate[] => {
+  const plates = parseScript(text);
+  for (const p of plates) {
+    if (!p.text) throw bad("há uma fala vazia no roteiro");
+    if (p.text.length > MAX_CHARS) throw bad(`máximo de ${MAX_CHARS} caracteres por fala`);
+  }
+  return plates;
+};
+
 const detail = (id: string) => {
   const row = get<ScriptRow>("SELECT * FROM scripts WHERE id = ?", id);
   if (!row) throw missing("roteiro não encontrado");
@@ -66,12 +83,7 @@ const detail = (id: string) => {
   };
 };
 
-const writeLines = (scriptId: string, text: string) => {
-  const plates: Plate[] = parseScript(text);
-  for (const p of plates) {
-    if (!p.text) throw bad("há uma fala vazia no roteiro");
-    if (p.text.length > MAX_CHARS) throw bad(`máximo de ${MAX_CHARS} caracteres por fala`);
-  }
+const writeLines = (scriptId: string, plates: Plate[]) => {
   run("DELETE FROM script_lines WHERE script_id = ?", scriptId);
   for (const [i, p] of plates.entries()) {
     run(
@@ -84,7 +96,6 @@ const writeLines = (scriptId: string, text: string) => {
       p.pauseMs,
     );
   }
-  return plates;
 };
 
 export const scriptRoutes: Route[] = [
@@ -111,18 +122,21 @@ export const scriptRoutes: Route[] = [
   route("POST", /^\/api\/scripts$/, ({ body }) => {
     const name = String(body?.name || "").trim();
     if (!name) throw bad("dê um nome ao roteiro");
-    const text = String(body?.text || "");
+    // valida antes de gravar: roteiro inválido não pode virar linha órfã na lista
+    const plates = parseText(String(body?.text || ""));
     const id = uid();
-    run(
-      "INSERT INTO scripts (id, name, project_id, default_pause_ms, slots, created_at) VALUES (?,?,?,?,?,?)",
-      id,
-      name,
-      body?.projectId || null,
-      Number(body?.defaultPauseMs) || 300,
-      JSON.stringify(body?.slots || {}),
-      now(),
-    );
-    writeLines(id, text);
+    tx(() => {
+      run(
+        "INSERT INTO scripts (id, name, project_id, default_pause_ms, slots, created_at) VALUES (?,?,?,?,?,?)",
+        id,
+        name,
+        body?.projectId || null,
+        pauseMs(body?.defaultPauseMs, 300),
+        JSON.stringify(body?.slots || {}),
+        now(),
+      );
+      writeLines(id, plates);
+    });
     return detail(id);
   }),
 
@@ -134,16 +148,20 @@ export const scriptRoutes: Route[] = [
     if (body?.name !== undefined) run("UPDATE scripts SET name = ? WHERE id = ?", String(body.name).trim(), row.id);
     if (body?.projectId !== undefined) run("UPDATE scripts SET project_id = ? WHERE id = ?", body.projectId || null, row.id);
     if (body?.defaultPauseMs !== undefined) {
-      run("UPDATE scripts SET default_pause_ms = ? WHERE id = ?", Number(body.defaultPauseMs) || 300, row.id);
+      run("UPDATE scripts SET default_pause_ms = ? WHERE id = ?", pauseMs(body.defaultPauseMs, row.default_pause_ms), row.id);
     }
     if (body?.slots !== undefined) run("UPDATE scripts SET slots = ? WHERE id = ?", JSON.stringify(body.slots), row.id);
     if (body?.text !== undefined) {
-      writeLines(row.id, String(body.text));
-      run("UPDATE scripts SET audio_id = NULL, last_error = '' WHERE id = ?", row.id);
+      const plates = parseText(String(body.text));
+      tx(() => {
+        writeLines(row.id, plates);
+        run("UPDATE scripts SET audio_id = NULL, last_error = '' WHERE id = ?", row.id);
+      });
     }
     if (body?.pauses && typeof body.pauses === "object") {
-      for (const [lineId, pauseMs] of Object.entries(body.pauses as Record<string, number | null>)) {
-        run("UPDATE script_lines SET pause_ms = ? WHERE id = ? AND script_id = ?", pauseMs ?? null, lineId, row.id);
+      for (const [lineId, pause] of Object.entries(body.pauses as Record<string, number | null>)) {
+        const value = pause === null ? null : pauseMs(pause, row.default_pause_ms);
+        run("UPDATE script_lines SET pause_ms = ? WHERE id = ? AND script_id = ?", value, lineId, row.id);
       }
     }
     return detail(row.id);

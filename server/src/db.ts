@@ -8,9 +8,8 @@ import { join } from "node:path";
 export const DATA_DIR = process.env.DATA_DIR || join(process.cwd(), "data");
 export const AUDIO_DIR = join(DATA_DIR, "audios");
 export const VOICE_DIR = join(DATA_DIR, "voices");
-export const MP3_DIR = join(DATA_DIR, "mp3");
 
-for (const dir of [DATA_DIR, AUDIO_DIR, VOICE_DIR, MP3_DIR]) mkdirSync(dir, { recursive: true });
+for (const dir of [DATA_DIR, AUDIO_DIR, VOICE_DIR]) mkdirSync(dir, { recursive: true });
 
 export const db = new DatabaseSync(join(DATA_DIR, "studio.db"));
 db.exec("PRAGMA journal_mode = WAL");
@@ -128,6 +127,18 @@ export const get = <T>(sql: string, ...params: unknown[]) =>
 export const run = (sql: string, ...params: unknown[]) =>
   db.prepare(sql).run(...(params as never[]));
 
+export function tx<T>(fn: () => T): T {
+  db.exec("BEGIN");
+  try {
+    const out = fn();
+    db.exec("COMMIT");
+    return out;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
 export const uid = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
 export const now = () => Date.now();
@@ -163,22 +174,19 @@ export function pruneAudios(limit: number) {
   return stale.map((r) => r.id);
 }
 
-export type Prefs = { defaultFormat: "wav" | "mp3"; historyLimit: number };
+export type Prefs = { historyLimit: number };
 
 export function readPrefs(): Prefs {
-  const rows = all<{ key: string; value: string }>("SELECT key, value FROM prefs");
-  const map = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return {
-    defaultFormat: map.defaultFormat === "mp3" ? "mp3" : "wav",
-    historyLimit: Number(map.historyLimit) > 0 ? Number(map.historyLimit) : 300,
-  };
+  const row = get<{ value: string }>("SELECT value FROM prefs WHERE key = 'historyLimit'");
+  const n = Number(row?.value);
+  return { historyLimit: Number.isFinite(n) && n > 0 ? n : 300 };
 }
 
 export function writePrefs(p: Partial<Prefs>) {
-  const cur = readPrefs();
-  const next = { ...cur, ...p };
-  const put = db.prepare("INSERT INTO prefs (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value");
-  put.run("defaultFormat", next.defaultFormat);
-  put.run("historyLimit", String(next.historyLimit));
+  const next = { ...readPrefs(), ...p };
+  run(
+    "INSERT INTO prefs (key, value) VALUES ('historyLimit', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    String(next.historyLimit),
+  );
   return next;
 }

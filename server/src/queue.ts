@@ -55,8 +55,6 @@ async function pump() {
         await runJob(job);
       } catch (e) {
         console.error(`[fila] ${job.kind} ${job.id}:`, (e as Error).message);
-      } finally {
-        afterGeneration();
       }
     }
   } finally {
@@ -117,6 +115,7 @@ export function saveGenerated(o: {
     o.seed ?? null,
     now(),
   );
+  afterGeneration();
   return { audioId, versionId, durMs };
 }
 
@@ -143,9 +142,11 @@ export function addVersion(o: {
     o.seed ?? null,
     now(),
   );
+  afterGeneration();
   return { versionId, durMs };
 }
 
+/** poda o acervo em toda gravação (avulsa ou da fila); apaga WAV e MP3 juntos */
 function afterGeneration() {
   const limit = readPrefs().historyLimit;
   for (const id of pruneAudios(limit)) removeAudioDir(id);
@@ -177,6 +178,8 @@ function reference(voiceId: string | null | undefined) {
 export async function generateLine(lineId: string) {
   const line = get<LineRow>("SELECT * FROM batch_lines WHERE id = ?", lineId);
   if (!line) return;
+  // já foi gerada (a mesma fala pode estar na fila do lote e na de regenerar)
+  if (line.status !== "pendente" && line.status !== "falha") return;
   const batch = get<BatchRow>("SELECT * FROM batches WHERE id = ?", line.batch_id);
   if (!batch) return;
   const voiceId = line.voice_id || batch.default_voice_id;

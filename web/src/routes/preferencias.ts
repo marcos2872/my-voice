@@ -1,21 +1,13 @@
-// Preferências: formato padrão, retenção do acervo e estado do motor.
+// Preferências: retenção do acervo e estado do motor.
 
 import { api } from "../store";
 import { LICENSE, setTitle } from "../layout";
 import { btn, field, fmtDate, h, toast } from "../ui";
-import { selectOptions } from "./shared";
 
 export async function render(view: HTMLElement) {
   setTitle("");
   const [prefs, health] = await Promise.all([api.prefs.get(), api.health().catch(() => null)]);
 
-  const format = selectOptions(
-    [
-      ["wav", "WAV (sem perdas)"],
-      ["mp3", "MP3 (menor)"],
-    ],
-    prefs.defaultFormat,
-  );
   const limit = h("input", { type: "number", min: 10, max: 5000, step: 10, value: String(prefs.historyLimit) });
   const status = h("span", { class: "muted", text: "" });
 
@@ -27,8 +19,7 @@ export async function render(view: HTMLElement) {
       h(
         "section",
         { class: "card grow" },
-        h("h3", { text: "Saída e acervo" }),
-        field("Formato padrão dos downloads", format, "os botões WAV e MP3 continuam disponíveis em cada áudio"),
+        h("h3", { text: "Acervo" }),
         field("Manter no máximo", limit, "áudios no acervo; os mais antigos saem com seus arquivos"),
         h(
           "div",
@@ -66,7 +57,6 @@ export async function render(view: HTMLElement) {
   async function save() {
     try {
       await api.prefs.put({
-        defaultFormat: (format as HTMLSelectElement).value as "wav" | "mp3",
         historyLimit: Number((limit as HTMLInputElement).value),
       });
       status.textContent = "salvo";

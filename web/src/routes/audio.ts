@@ -24,13 +24,14 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
     status.className = "muted";
     status.textContent = "gerando nova versão…";
     try {
+      const current = audio.versions.find((v) => v.current);
       const { wav, ms } = await synthesize({
         text: audio.text,
         voiceId: audio.voiceId,
         voiceText: voice?.refText ?? "",
         delivery: { style, tone, speed },
         gapMs: Number(meta.gapMs ?? 0),
-        seed: audio.versions.find((v) => v.current)?.seed ?? null,
+        seed: current?.seed ?? null,
         onStatus: (msg) => {
           status.textContent = msg;
         },
@@ -38,7 +39,8 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
       await api.audios.addVersion(audio.id, {
         kind: versionKind,
         wav: await blobToDataUrl(wav),
-        params: { style, tone, speed },
+        // os parâmetros do modelo continuam na versão: "reutilizar como base" os lê
+        params: { ...(current?.params ?? {}), style, tone, speed },
       });
       status.textContent = `nova versão · ${fmtDur(ms)}`;
       toast(`versão de ${fmtDur(ms)} criada`);

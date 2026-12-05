@@ -108,7 +108,7 @@ export type Project = {
   scripts: number;
 };
 
-export type Prefs = { defaultFormat: "wav" | "mp3"; historyLimit: number };
+export type Prefs = { historyLimit: number };
 
 export type Health = {
   ok: boolean;
@@ -131,7 +131,13 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   });
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // proxy/502 devolve HTML: não deixe virar "Unexpected token <"
+    if (res.ok) throw new Error(`resposta inválida do servidor (HTTP ${res.status})`);
+  }
   if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
   return data as T;
 }
@@ -143,6 +149,9 @@ const post = send<any>("POST");
 const patch = send<any>("PATCH");
 const del = send<any>("DELETE");
 
+/** amostras de voz já carregadas (sai do cache quando a amostra é trocada) */
+const refCache = new Map<string, string>();
+
 export const api = {
   health: () => req<Health>("/health"),
   stats: () => req<{ audios: number; durMs: number; voices: number; projects: number; batches: number; scripts: number }>("/stats"),
@@ -151,7 +160,12 @@ export const api = {
     list: (p: { q?: string; sort?: string; favorites?: 0 | 1; archived?: 0 | 1 } = {}) => req<Voice[]>(`/voices${qs(p)}`),
     get: (id: string) => req<Voice>(`/voices/${id}`),
     create: (body: unknown) => post("/voices", body) as Promise<Voice>,
-    update: (id: string, body: unknown) => patch(`/voices/${id}`, body) as Promise<Voice>,
+    update: (id: string, body: { ref?: string } & Record<string, unknown>) =>
+      (patch(`/voices/${id}`, body) as Promise<Voice>).then((voice) => {
+        // amostra trocada: a referência em cache não serve mais
+        if (body?.ref) refCache.delete(id);
+        return voice;
+      }),
     duplicate: (id: string) => post(`/voices/${id}/duplicate`) as Promise<Voice>,
     remove: (id: string) => del(`/voices/${id}`),
     refUrl: (id: string) => `/api/voices/${id}/ref`,
@@ -211,7 +225,6 @@ export const api = {
 };
 
 /** referência de voz como data URL (o motor recebe base64) */
-const refCache = new Map<string, string>();
 export async function voiceReference(voiceId: string, text: string) {
   let dataUrl = refCache.get(voiceId);
   if (!dataUrl) {

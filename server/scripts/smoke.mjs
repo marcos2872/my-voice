@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, readdirSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -212,8 +212,7 @@ try {
   const projects = await json("/projects");
   assert.equal(projects[0].audios, 1);
 
-  const prefs = await json("/prefs", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ defaultFormat: "mp3", historyLimit: 500 }) });
-  assert.equal(prefs.defaultFormat, "mp3");
+  const prefs = await json("/prefs", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ historyLimit: 500 }) });
   assert.equal(prefs.historyLimit, 500);
 
   // voz usada por todos os fluxos
@@ -222,6 +221,23 @@ try {
 
   const removed = await fetch(`${BASE}/audios/${audio.id}`, { method: "DELETE" });
   assert.equal(removed.status, 204);
+  assert.equal(existsSync(join(DATA, "audios", audio.id)), false, "pasta do áudio apagada");
+  assert.equal(
+    readdirSync(join(DATA, "audios")).some((f) => f.startsWith(audio.id)),
+    false,
+    "MP3 em cache foi junto",
+  );
+
+  // ---- retenção também na geração avulsa (POST /audios) -------------------
+  await json("/prefs", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ historyLimit: 10 }) });
+  const made = [];
+  for (let i = 0; i < 11; i++) {
+    made.push(await post("/audios", { kind: "simples", text: `podado ${i}`, wav: dataUrl(await wavFromMock(`podado ${i}`)) }));
+  }
+  const kept = await json("/audios?limit=100");
+  assert.equal(kept.length, 10, `acervo preso ao historyLimit (${kept.length})`);
+  assert.ok(!kept.some((a) => a.id === made[0].id), "o mais antigo foi podado");
+  assert.equal(existsSync(join(DATA, "audios", made[0].id)), false, "arquivo do áudio podado apagado");
 
   console.log(`smoke ok: ${all.length} áudios, zip ${zip.length} bytes, mp3 ${mp3.length} bytes, multi ${multi.durMs}ms`);
 } finally {

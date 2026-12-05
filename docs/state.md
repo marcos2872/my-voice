@@ -56,7 +56,7 @@ O IndexedDB antigo (`my-voice`, stores `history`/`clips`) só é **lido** pela m
 | Lotes | `batches`/`batch_lines` | status derivado, `error` por fala |
 | Roteiros | `scripts`/`script_lines` | `slots`, `lastError`, `audioId` |
 | Projetos | `projects` | exclusão só desliga os vínculos |
-| Preferências | `prefs` | `defaultFormat`, `historyLimit` (10…5000) |
+| Preferências | `prefs` | `historyLimit` (10…5000) |
 | Fila | memória do processo | ver [Eventos](events.md) |
 
 ## Parâmetros de URL

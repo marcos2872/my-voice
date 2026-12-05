@@ -77,8 +77,7 @@ export const miscRoutes: Route[] = [
   route("GET", /^\/api\/prefs$/, () => readPrefs()),
 
   route("PUT", /^\/api\/prefs$/, ({ body }) => {
-    const patch: { defaultFormat?: "wav" | "mp3"; historyLimit?: number } = {};
-    if (body?.defaultFormat === "mp3" || body?.defaultFormat === "wav") patch.defaultFormat = body.defaultFormat;
+    const patch: { historyLimit?: number } = {};
     if (body?.historyLimit !== undefined) patch.historyLimit = Math.max(10, Math.min(5000, Number(body.historyLimit) || 300));
     return writePrefs(patch);
   }),

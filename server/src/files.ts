@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AUDIO_DIR, MP3_DIR, VOICE_DIR } from "./db.ts";
+import { AUDIO_DIR, VOICE_DIR } from "./db.ts";
 import { parseWav } from "./wav.ts";
 
 const MIME: Record<string, string> = {
@@ -111,7 +111,10 @@ export const removeVoiceRef = (rel: string) => {
 
 // ---------------------------------------------------------------- mp3
 
-export const mp3Path = (audioId: string, versionId: string) => join(MP3_DIR, `${audioId}-${versionId}.mp3`);
+// o MP3 mora na pasta do áudio: removeAudioDir apaga o cache junto com o WAV
+export const mp3Path = (audioId: string, versionId: string) => join(AUDIO_DIR, audioId, `${versionId}.mp3`);
 export const hasMp3 = (audioId: string, versionId: string) => existsSync(mp3Path(audioId, versionId));
-export const saveMp3 = (audioId: string, versionId: string, bytes: Buffer) =>
+export const saveMp3 = (audioId: string, versionId: string, bytes: Buffer) => {
+  mkdirSync(join(AUDIO_DIR, audioId), { recursive: true });
   writeFileSync(mp3Path(audioId, versionId), bytes);
+};

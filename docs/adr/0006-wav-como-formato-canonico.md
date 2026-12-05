@@ -24,7 +24,8 @@ Internamente tudo é **WAV PCM 16-bit mono na taxa do motor (24 kHz)**:
 ## Consequências
 
 - (+) Um único formato para ler, cortar, juntar e tocar — inclusive no `check-wav.mjs`.
-- (+) O MP3 nunca é fonte de verdade: pode ser apagado a qualquer momento (`data/mp3`).
+- (+) O MP3 nunca é fonte de verdade: pode ser apagado a qualquer momento (fica na pasta do
+  áudio, junto do WAV).
 - (-) Acervo maior que o equivalente em MP3 (WAV de 1 min ≈ 2,8 MB a 24 kHz mono).
 - (-) A gravação do microfone precisa ser convertida para esse formato no cliente
   (`MediaRecorder` → `AudioContext` a 24 kHz → `encodeWav`); navegador sem

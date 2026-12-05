@@ -40,8 +40,16 @@ async function main() {
   if (!probe.ok) throw httpError(probe.status);
   const total = remoteSize(probe);
 
-  // 2) já existe e está do tamanho certo? nada a fazer. tamanho errado vira retomada.
-  if (existsSync(dest) && (!total || statSync(dest).size === total)) {
+  // 2) tamanho remoto desconhecido + arquivo no lugar: não dá para saber se está completo
+  if (!total && existsSync(dest)) {
+    throw new Error(
+      `não consegui descobrir o tamanho remoto de ${FILE} e já existe ${mb(statSync(dest).size)} em ${ROOT} — ` +
+        "rode de novo com FORCE=1 para baixar do zero",
+    );
+  }
+
+  // 3) já existe e está do tamanho certo? nada a fazer. tamanho errado vira retomada.
+  if (total && existsSync(dest) && statSync(dest).size === total) {
     log(`${FILE} já está em ${ROOT} (${mb(statSync(dest).size)}), nada a fazer`);
     return;
   }
@@ -65,7 +73,7 @@ async function main() {
   }
   log(`${REPO}/${FILE} · ${total ? mb(total) : "tamanho desconhecido"}${have ? ` · retomando de ${mb(have)}` : ""}`);
 
-  // 2) baixa (ou continua) a partir do byte já gravado
+  // 4) baixa (ou continua) a partir do byte já gravado
   const res = await fetch(url, {
     headers: { ...auth, ...(have ? { range: `bytes=${have}-` } : {}) },
     redirect: "follow",

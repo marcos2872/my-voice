@@ -87,7 +87,7 @@ export const voiceRoutes: Route[] = [
       saved.path,
       String(body?.text || ""),
       refMs,
-      body?.consent === false ? null : now(),
+      body?.consent === true ? now() : null,
       now(),
     );
     return get(`SELECT ${VOICE_COLS} FROM voices WHERE id = ?`, id);
@@ -145,7 +145,7 @@ export const voiceRoutes: Route[] = [
       saved.path,
       voice.ref_text,
       0,
-      voice.consent_at ?? now(),
+      voice.consent_at,
       voice.seed,
       now(),
     );

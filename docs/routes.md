@@ -18,7 +18,7 @@ interceptado e vira `pushState` + render (nada de recarregar a página).
 | `/multi/:id` | Roteiro (`routes/script.ts`) | Editar roteiro, vozes por slot, pausas, prévia por fala, gerar |
 | `/historico` | Histórico (`routes/historico.ts`) | Lista com busca, tipo e projeto |
 | `/projetos` | Projetos (`routes/projetos.ts`) | CRUD de projetos com contadores |
-| `/preferencias` | Preferências (`routes/preferencias.ts`) | Formato padrão, retenção, estado da api/motor, licença |
+| `/preferencias` | Preferências (`routes/preferencias.ts`) | Retenção, estado da api/motor, licença |
 
 ## Parâmetros de URL
 

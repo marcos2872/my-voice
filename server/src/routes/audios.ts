@@ -153,12 +153,12 @@ export const audioRoutes: Route[] = [
     return detail(params.id);
   }),
 
-  route("GET", /^\/api\/audios\/(?<id>[\w-]+)\/(?<ext>wav|mp3)$/, ({ params, url }) => {
+  route("GET", /^\/api\/audios\/(?<id>[\w-]+)\/(?<ext>wav|mp3)$/, async ({ params, url }) => {
     const audio = get<AudioRow>("SELECT * FROM audios WHERE id = ?", params.id);
     if (!audio) throw missing("áudio não encontrado");
     const version = pickVersion(audio.id, url.searchParams.get("version"));
     const name = `${audio.title.replace(/[^\w\-. ]+/g, "").slice(0, 60) || "audio"}.${params.ext}`;
-    if (params.ext === "mp3") return binary(mp3Of(audio.id, version.id, version.path), "audio/mpeg", name);
+    if (params.ext === "mp3") return binary(await mp3Of(audio.id, version.id, version.path), "audio/mpeg", name);
     return binary(wavBytesOf(version.path), "audio/wav", name);
   }),
 ];

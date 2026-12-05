@@ -153,8 +153,7 @@ O TypeScript correspondente está em `web/src/store.ts` (`AudioItem`), com `crea
 
 | Chave | Tipo | Padrão | Descrição |
 |---|---|---|---|
-| `defaultFormat` | `"wav" \| "mp3"` | `wav` | formato sugerido nos downloads |
-| `historyLimit` | `number` | `300` | máximo de áudios no acervo (10…5000) |
+| `historyLimit` | `number` | `300` | máximo de áudios no acervo (10…5000); a poda apaga WAV e MP3 |
 
 ## Índices
 

@@ -78,7 +78,7 @@ Esses dois fluxos precisam sobreviver a fechar a aba, então a geração roda no
 | `data/studio.db` (+ `-wal`, `-shm`) | Metadados: vozes, áudios, versões, lotes, roteiros, projetos, prefs |
 | `data/audios/<audioId>/<versionId>.wav` | Um WAV por versão |
 | `data/voices/<voiceId>.<ext>` | Amostra de referência de cada voz |
-| `data/mp3/<audioId>-<versionId>.mp3` | Cache de MP3 gerado sob demanda |
+| `data/audios/<audioId>/<versionId>.mp3` | Cache de MP3 gerado sob demanda (sai junto com o áudio) |
 
 `data/` está no `.gitignore`.
 
@@ -96,6 +96,6 @@ Esses dois fluxos precisam sobreviver a fechar a aba, então a geração roda no
 |---|---|---|
 | Fila única (1 worker) | Um lote grande segura a geração de lote; a avulsa continua no navegador | Prioridade `multi > line > batch` |
 | Sem autenticação | Qualquer processo na máquina acessa a API | Porta presa em `127.0.0.1` no compose |
-| Retenção | Acervo cresce até o limite de `prefs.historyLimit` (padrão 300) | Poda após cada geração, apagando arquivos |
+| Retenção | Acervo cresce até o limite de `prefs.historyLimit` (padrão 300) | Poda em toda gravação (avulsa ou da fila), apagando WAV e MP3 |
 | Sample rate | Concatenação exige o mesmo rate em todos os trechos | Erro explícito se o motor devolver rates diferentes |
 | SEO/hosting estático | Rotas são paths reais (`/gerar`), exigem fallback para `index.html` | Vite dev já faz; produção precisa do mesmo fallback |

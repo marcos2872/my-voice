@@ -255,6 +255,7 @@ function createVoice(reload: () => Promise<void>) {
         lang: (lang as HTMLSelectElement).value,
         text: refText.value.trim(),
         ref: sample.dataUrl,
+        consent: consent.checked,
       });
       close();
       toast("voz salva");

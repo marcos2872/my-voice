@@ -72,6 +72,12 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
 
   try {
+    // uma página de outro site não pode disparar escrita na api local (o corpo é JSON
+    // em requisição simples, então o navegador manda sem preflight)
+    if (req.method !== "GET" && req.headers["sec-fetch-site"] === "cross-site") {
+      throw new HttpError(403, "origem não permitida");
+    }
+
     if (!url.pathname.startsWith("/api/")) throw new HttpError(404, "só /api/* neste servidor");
 
     const method = req.method || "GET";
@@ -100,8 +106,11 @@ const server = createServer(async (req, res) => {
       });
       res.end(out.bytes);
     } else if (out === undefined) {
-      res.writeHead(204);
-      res.end();
+      // rota que já respondeu por conta própria (download em streaming)
+      if (!res.headersSent) {
+        res.writeHead(204);
+        res.end();
+      }
     } else {
       send(res, res.statusCode === 200 ? 200 : res.statusCode, out);
     }

@@ -29,8 +29,9 @@ local. O `web` chega nela pelo proxy do Vite (`API_URL`, padrão `http://api:878
 | `POST` | `/api/voices/{id}/duplicate` | — | cópia `"… (cópia)"` com a mesma amostra | `404` |
 | `DELETE` | `/api/voices/{id}` | — | `204`; apaga a amostra do disco, mantém o nome nos áudios já gerados | `404` |
 
-`ref` é a amostra em data URL (`data:audio/wav;base64,…`). `consent: false` grava
-`consentAt: null`; qualquer outro valor carimba a data.
+`ref` é a amostra em data URL (`data:audio/wav;base64,…`). Só `consent: true` carimba
+`consentAt`; omitido ou `false` grava `consentAt: null` (a UI manda a confirmação do
+checkbox).
 
 ## Áudios e versões
 
@@ -44,7 +45,7 @@ local. O `web` chega nela pelo proxy do Vite (`API_URL`, padrão `http://api:878
 | `DELETE` | `/api/audios/{id}` | — | `204`; apaga linhas e a pasta do áudio | `404` |
 | `POST` | `/api/audios/{id}/versions/{vid}/current` | — | áudio atualizado | `404` |
 | `GET` | `/api/audios/{id}/wav` | `version` (opcional) | **binário** `audio/wav` | `404` |
-| `GET` | `/api/audios/{id}/mp3` | `version` (opcional) | **binário** `audio/mpeg` (cache em `data/mp3`) | `404` |
+| `GET` | `/api/audios/{id}/mp3` | `version` (opcional) | **binário** `audio/mpeg` (cache em `data/audios/<id>/`) | `404` |
 
 `meta` guarda o que a UI precisa sem nova coluna: `style`, `tone`, `speed`, `lang`,
 `gapMs`, `chunks`, `voiceName`, e no multi `slots`/`pauseMs`. `params` fica por versão
@@ -65,7 +66,7 @@ local. O `web` chega nela pelo proxy do Vite (`API_URL`, padrão `http://api:878
 | `POST` | `/api/batches/{id}/lines/reorder` | `{ ids: string[] }` | lista de falas | `400` lista inválida |
 | `POST` | `/api/batches/{id}/lines/{lineId}/regenerate` | — | lista de falas (fala na fila) | `404` |
 | `POST` | `/api/batches/{id}/generate` | — | lote | `404`, `400` lote sem falas |
-| `GET` | `/api/batches/{id}/zip` | — | **binário** `application/zip` | `404` |
+| `GET` | `/api/batches/{id}/zip` | — | **binário** `application/zip` (streaming) | `404` |
 
 Editar texto/voz/velocidade de uma fala **descarta o áudio antigo** e volta a fala para
 `pendente`. O `status` do lote é calculado, não armazenado:
@@ -91,6 +92,8 @@ Editar texto/voz/velocidade de uma fala **descarta o áudio antigo** e volta a f
 
 `slots` é um mapa `{ "s1": { "voiceId": "…", "displayName": "Bento" } }`.
 `pauses` é um mapa `{ "<lineId>": 200 }` para sobrescrever a pausa padrão por fala.
+Pausa é presa a `0…5000` ms. `POST` valida o texto antes de gravar: roteiro inválido não
+devolve id nenhum.
 O texto usa `[s1]`/`[s2]`; linha sem marcador continua a fala anterior.
 
 ## Projetos e preferências
@@ -101,10 +104,11 @@ O texto usa `[s1]`/`[s2]`; linha sem marcador continua a fala anterior.
 | `POST` | `/api/projects` | `{ name, description? }` | projeto | `400` sem nome |
 | `PATCH` | `/api/projects/{id}` | `{ name?, description? }` | projeto | `404` |
 | `DELETE` | `/api/projects/{id}` | — | `204`; áudios/lotes/roteiros **ficam sem projeto** | `404` |
-| `GET` | `/api/prefs` | — | `{ defaultFormat, historyLimit }` | — |
-| `PUT` | `/api/prefs` | `{ defaultFormat?: "wav"\|"mp3", historyLimit? }` | preferências | — |
+| `GET` | `/api/prefs` | — | `{ historyLimit }` | — |
+| `PUT` | `/api/prefs` | `{ historyLimit? }` | preferências | — |
 
-`historyLimit` é preso ao intervalo `10…5000`.
+`historyLimit` é preso ao intervalo `10…5000` e a poda roda a cada gravação de áudio
+(avulsa ou da fila), apagando WAV e MP3 do áudio mais antigo.
 
 ## Contrato do motor (não é `/api`)
 

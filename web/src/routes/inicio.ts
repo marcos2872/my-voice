@@ -2,7 +2,7 @@
 
 import { api } from "../store";
 import { LICENSE, setTitle } from "../layout";
-import { empty, fmtDur, h } from "../ui";
+import { empty, h } from "../ui";
 import { audioRow } from "./shared";
 
 export async function render(view: HTMLElement) {
@@ -109,7 +109,6 @@ export async function render(view: HTMLElement) {
 
     h("footer", { class: "app-foot hint", text: LICENSE }),
   );
-  void fmtDur;
 }
 
 const stat = (value: number | string, label: string) =>

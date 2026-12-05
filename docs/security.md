@@ -31,7 +31,7 @@ Se a rede local não for confiável, publique o web só em loopback
 | Amostras de voz (referência) | `data/voices/<id>.<ext>` | **Biometria** — trate como dado pessoal |
 | Áudios gerados | `data/audios/<audioId>/<versionId>.wav` | Conteúdo criado |
 | Metadados (textos, vozes, projetos) | `data/studio.db` | Indexa todo o acervo |
-| Cache de MP3 | `data/mp3/` | Derivado dos WAVs |
+| Cache de MP3 | `data/audios/<id>/` (junto do WAV) | Derivado do WAV; sai com o áudio |
 
 - O texto e o áudio **não saem da máquina**: o único destino é o motor local.
 - `data/` fica no `.gitignore`. Backup é copiar a pasta inteira (com a api parada, ou
@@ -43,7 +43,8 @@ Se a rede local não for confiável, publique o web só em loopback
 ## Consentimento de voz
 
 O clone exige uma amostra autorizada. A UI pede confirmação explícita (“tenho autorização
-para clonar esta voz”) e a api grava `voices.consent_at` com a data. A gravação pelo
+para clonar esta voz”) e manda `consent: true`; a api só carimba `voices.consent_at` com
+esse `true` — omitir o campo grava `null`. A gravação pelo
 microfone usa `getUserMedia` só sob demanda: nada é capturado antes do clique em Gravar,
 e as tracks são encerradas ao parar.
 

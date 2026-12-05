@@ -122,7 +122,7 @@ export async function render(view: HTMLElement) {
     const items = await api.batches.list({ q: query, status });
     list.replaceChildren(
       ...(items.length
-        ? items.map((b) => row(b, items))
+        ? items.map((b) => row(b))
         : [empty("Nenhum lote ainda. Cole a lista acima e crie o primeiro.")]),
     );
   };
@@ -130,8 +130,7 @@ export async function render(view: HTMLElement) {
   syncCount();
   await load();
 
-  function row(b: Batch, all: Batch[]) {
-    void all;
+  function row(b: Batch) {
     const pct = b.total ? Math.round(((b.done + b.failed) / b.total) * 100) : 0;
     return h(
       "a",

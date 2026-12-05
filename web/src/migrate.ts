@@ -26,13 +26,13 @@ const readAll = <T>(db: IDBDatabase, store: string) =>
 
 export async function migrateLegacy() {
   if (localStorage.getItem(FLAG)) return;
-  localStorage.setItem(FLAG, "1");
 
+  // a bandeira só é gravada no fim: se o import falhar (api fora do ar), tenta de novo
   const db = await openLegacy();
-  if (!db) return;
+  if (!db) return finish();
   if (!db.objectStoreNames.contains("history") || !db.objectStoreNames.contains("clips")) {
     db.close();
-    return;
+    return finish();
   }
 
   const rows = (await readAll<LegacyRow>(db, "history")).sort((a, b) => b.createdAt - a.createdAt).slice(0, 100);
@@ -66,4 +66,7 @@ export async function migrateLegacy() {
     }
   }
   if (imported) console.info(`[migração] ${imported} áudios do histórico antigo importados`);
+  finish();
 }
+
+const finish = () => localStorage.setItem(FLAG, "1");

@@ -1,8 +1,8 @@
 // Lotes: colar/importar falas, revisar, gerar em sequência, baixar ZIP.
 
-import { strToU8, zipSync } from "fflate";
+import { strToU8, Zip, ZipPassThrough } from "fflate";
 import { all, get, now, run, uid } from "../db.ts";
-import { bad, binary, missing, route, type Route } from "../http.ts";
+import { bad, missing, route, type Route } from "../http.ts";
 import { removeAudioDir, wavBytesOf } from "../files.ts";
 import { enqueue } from "../queue.ts";
 
@@ -239,46 +239,66 @@ export const batchRoutes: Route[] = [
     return summary(row);
   }),
 
-  route("GET", /^\/api\/batches\/(?<id>[\w-]+)\/zip$/, ({ params }) => {
+  route("GET", /^\/api\/batches\/(?<id>[\w-]+)\/zip$/, ({ params, res }) => {
     const row = get<BatchRow>("SELECT * FROM batches WHERE id = ?", params.id);
     if (!row) throw missing("lote não encontrado");
     const lines = linesOf(row.id);
-    const files: Record<string, Uint8Array> = {};
+
+    // streaming: um WAV por vez na memória, sem travar o event loop da fila
+    res.writeHead(200, {
+      "content-type": "application/zip",
+      "content-disposition": `attachment; filename="${slug(row.name)}.zip"`,
+    });
+    const zip = new Zip((err, chunk, final) => {
+      if (err) return res.destroy(err);
+      res.write(chunk);
+      if (final) res.end();
+    });
+    // shortcut: não espera o 'drain' do res (download local, cliente rápido).
+    // Se o zip for servido em rede, aguarde o drain entre um arquivo e outro.
+    const add = (name: string, bytes: Uint8Array) => {
+      const file = new ZipPassThrough(name);
+      zip.add(file);
+      file.push(bytes, true);
+    };
 
     for (const line of lines) {
       if (line.status !== "concluido" || !line.audioId) continue;
-      const audio = get<{ id: string } & Record<string, unknown>>(
+      const audio = get<{ path: string }>(
         "SELECT v.path FROM audio_versions v WHERE v.audio_id = ? AND v.current = 1",
         line.audioId,
       );
       if (!audio) continue;
-      const name = `${String(line.lineNo).padStart(3, "0")}-${slug(line.text)}.wav`;
-      files[name] = new Uint8Array(wavBytesOf(String(audio.path)));
+      add(`${String(line.lineNo).padStart(3, "0")}-${slug(line.text)}.wav`, new Uint8Array(wavBytesOf(String(audio.path))));
     }
 
-    files["creditos.txt"] = strToU8(
-      [
-        `Lote: ${row.name}`,
-        `Gerado em: ${new Date().toLocaleString("pt-BR")}`,
-        "",
-        "Este áudio foi criado com o Higgs Audio da Boson AI — https://www.boson.ai/higgs-audio",
-        "Pesquisa e uso não comercial; produção exige licença comercial.",
-      ].join("\n"),
-    );
-    files["lote.json"] = strToU8(
-      JSON.stringify(
-        {
-          name: row.name,
-          projectId: row.project_id,
-          generatedAt: new Date().toISOString(),
-          lines: lines.map((l) => ({ line: l.lineNo, text: l.text, status: l.status, durMs: l.durMs })),
-        },
-        null,
-        2,
+    add(
+      "creditos.txt",
+      strToU8(
+        [
+          `Lote: ${row.name}`,
+          `Gerado em: ${new Date().toLocaleString("pt-BR")}`,
+          "",
+          "Este áudio foi criado com o Higgs Audio da Boson AI — https://www.boson.ai/higgs-audio",
+          "Pesquisa e uso não comercial; produção exige licença comercial.",
+        ].join("\n"),
       ),
     );
-
-    const zip = Buffer.from(zipSync(files));
-    return binary(zip, "application/zip", `${slug(row.name)}.zip`);
+    add(
+      "lote.json",
+      strToU8(
+        JSON.stringify(
+          {
+            name: row.name,
+            projectId: row.project_id,
+            generatedAt: new Date().toISOString(),
+            lines: lines.map((l) => ({ line: l.lineNo, text: l.text, status: l.status, durMs: l.durMs })),
+          },
+          null,
+          2,
+        ),
+      ),
+    );
+    zip.end();
   }),
 ];
