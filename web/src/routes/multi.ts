@@ -18,7 +18,7 @@ export async function render(view: HTMLElement) {
   const pause = h("input", { type: "number", min: 0, max: 5000, step: 50, value: "300" });
 
   view.append(
-    h("div", { class: "page-head" }, h("div", {}, h("div", { class: "eyebrow", text: "diálogo" }), h("h2", { text: "Multi-falante" }))),
+    h("div", { class: "page-head" }, h("div", {}, h("h2", { text: "Multi-falante" }))),
     h("p", {
       class: "hint",
       text: "Escreva um roteiro com marcadores [s1], [s2]…, escolha uma voz por personagem e gere um único WAV na ordem das falas.",

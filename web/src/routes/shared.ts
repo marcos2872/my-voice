@@ -8,11 +8,13 @@ export const selectOptions = (
   pairs: [string, string][],
   value: string,
   onchange?: (value: string) => void,
+  label?: string,
 ) =>
   h(
     "select",
     {
       value,
+      "aria-label": label,
       onchange: (e: Event) => onchange?.((e.target as HTMLSelectElement).value),
     },
     ...pairs.map(([v, l]) => h("option", { value: v }, l)),

@@ -67,7 +67,6 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
       h(
         "div",
         {},
-        h("div", { class: "eyebrow", text: "roteiro multi-falante" }),
         h("h2", { text: script.name }),
         h(
           "p",
@@ -127,6 +126,7 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
             step: 50,
             value: String(line.pauseMs ?? script.defaultPauseMs),
             title: "pausa depois desta fala (ms)",
+            "aria-label": `pausa depois da fala ${index + 1} (ms)`,
             onchange: (e: Event) => void savePause(line.id, Number((e.target as HTMLInputElement).value)),
           }),
           iconBtn("▶", "prévia desta fala", () => void preview(line.slot, line.text)),

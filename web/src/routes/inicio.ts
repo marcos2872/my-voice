@@ -25,8 +25,7 @@ export async function render(view: HTMLElement) {
     h(
       "section",
       { class: "hero" },
-      h("div", { class: "eyebrow", text: "estúdio local · Higgs TTS 3" }),
-      h("h2", { class: "hero-title" }, "Do texto à voz, ", h("em", { text: "com presença." })),
+      h("h2", { class: "hero-title", text: "Do texto à voz, com presença." }),
       h("p", {
         class: "hero-sub",
         text: "Escolha a voz, cuide do texto e leve o áudio para onde precisar. Sem nuvem, sem conta, sem espera de upload.",

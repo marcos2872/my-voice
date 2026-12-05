@@ -14,7 +14,7 @@ export async function render(view: HTMLElement) {
     h(
       "div",
       { class: "page-head" },
-      h("div", {}, h("div", { class: "eyebrow", text: "acervo" }), h("h2", { text: "Projetos" })),
+      h("div", {}, h("h2", { text: "Projetos" })),
       btn("+ Novo projeto", () => create(), { class: "primary" }),
     ),
     h("p", { class: "hint", text: "Excluir um projeto não apaga nada: os áudios, lotes e roteiros ficam sem projeto." }),

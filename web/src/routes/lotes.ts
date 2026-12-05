@@ -34,7 +34,7 @@ export async function render(view: HTMLElement) {
     h(
       "div",
       { class: "page-head" },
-      h("div", {}, h("div", { class: "eyebrow", text: "produção em série" }), h("h2", { text: "Lotes" })),
+      h("div", {}, h("h2", { text: "Lotes" })),
     ),
     h("p", {
       class: "hint",
@@ -63,6 +63,7 @@ export async function render(view: HTMLElement) {
           h("input", {
             type: "file",
             accept: ".txt,.csv,.xlsx,.xls",
+            "aria-label": "Importar lista de falas",
             onchange: (e: Event) => {
               const file = (e.target as HTMLInputElement).files?.[0];
               if (file) void importFile(file, linesBox, syncCount);
@@ -91,7 +92,8 @@ export async function render(view: HTMLElement) {
           { class: "row" },
           h("input", {
             type: "search",
-            placeholder: "Buscar lote",
+            placeholder: "Buscar lote…",
+            "aria-label": "Buscar lote",
             oninput: (e: Event) => {
               query = (e.target as HTMLInputElement).value;
               void load();
@@ -110,6 +112,7 @@ export async function render(view: HTMLElement) {
               status = v;
               void load();
             },
+            "Status do lote",
           ),
         ),
       ),

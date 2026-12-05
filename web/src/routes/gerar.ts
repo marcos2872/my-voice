@@ -152,6 +152,7 @@ export async function render(view: HTMLElement, _params: Record<string, string>,
         h("input", {
           type: "number",
           placeholder: "aleatório",
+          "aria-label": "seed",
           value: seed === null ? "" : String(seed),
           oninput: (e: Event) => {
             const raw = (e.target as HTMLInputElement).value.trim();
@@ -243,6 +244,11 @@ export async function render(view: HTMLElement, _params: Record<string, string>,
   view.append(
     h(
       "div",
+      { class: "page-head" },
+      h("div", {}, h("h2", { text: "Gerar" }), h("p", { class: "hint", text: "Escreva a fala, escolha a voz e a entrega. O áudio fica nesta máquina." })),
+    ),
+    h(
+      "div",
       { class: "compose-grid" },
       h(
         "section",
@@ -287,13 +293,14 @@ export async function render(view: HTMLElement, _params: Record<string, string>,
   );
 
   syncCount();
-  text.focus();
+  // no celular o teclado abriria por cima do contexto
+  if (matchMedia("(pointer: fine)").matches) text.focus();
 }
 
 const range = (label: string, min: number, max: number, step: number, value: number, onInput: (v: number) => void) => {
   const out = h("output", { text: value.toFixed(2) });
   return h(
-    "div",
+    "label",
     { class: "field" },
     h("span", { class: "label" }, label, " ", out),
     h("input", {

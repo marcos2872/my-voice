@@ -12,7 +12,7 @@ export async function render(view: HTMLElement) {
   const status = h("span", { class: "muted", text: "" });
 
   view.append(
-    h("div", { class: "page-head" }, h("div", {}, h("div", { class: "eyebrow", text: "sistema" }), h("h2", { text: "Preferências" }))),
+    h("div", { class: "page-head" }, h("div", {}, h("h2", { text: "Preferências" }))),
     h(
       "div",
       { class: "split" },

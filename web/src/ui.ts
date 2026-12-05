@@ -66,6 +66,7 @@ let toastTimer = 0;
 export function toast(message: string, error = false) {
   const node = document.getElementById("toast");
   if (!node) return;
+  node.setAttribute("aria-live", error ? "assertive" : "polite");
   node.textContent = message;
   node.className = `toast${error ? " bad" : ""}`;
   node.hidden = false;
@@ -87,6 +88,10 @@ export async function guard<T>(run: () => Promise<T>): Promise<T | null> {
 }
 
 export function field(label: string, control: HTMLElement, hint?: string) {
+  // campos de texto deste app não são credenciais nem endereços: evita o gerenciador de senhas
+  if (control instanceof HTMLInputElement || control instanceof HTMLTextAreaElement) {
+    control.setAttribute("autocomplete", "off");
+  }
   return h("label", { class: "field" }, h("span", { class: "label", text: label }), control, hint ? h("span", { class: "hint", text: hint }) : null);
 }
 
@@ -102,11 +107,16 @@ export const iconBtn = (icon: string, title: string, onClick: (e: MouseEvent) =>
   h("button", { type: "button", class: "icon", title, "aria-label": title, onclick: onClick }, icon);
 
 export const dlLink = (href: string, name: string, text = "↓") =>
-  h("a", { class: "icon", href, download: name, title: `baixar ${name}` }, text);
+  h("a", { class: "icon", href, download: name, title: `baixar ${name}`, "aria-label": `baixar ${name}` }, text);
 
 export function modal(title: string, body: HTMLElement, actions: HTMLElement[]) {
   const wrap = h("div", { class: "modal-backdrop" });
-  const close = () => wrap.remove();
+  const previous = document.activeElement as HTMLElement | null;
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    wrap.remove();
+    previous?.focus?.();
+  };
   const card = h(
     "div",
     { class: "modal", role: "dialog", "aria-modal": "true", "aria-label": title },
@@ -114,6 +124,30 @@ export function modal(title: string, body: HTMLElement, actions: HTMLElement[]) 
     body,
     h("div", { class: "row end" }, ...actions),
   );
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== "Tab") return;
+    const list = [
+      ...card.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    ].filter((el) => !el.hidden);
+    if (!list.length) return;
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  document.addEventListener("keydown", onKey);
   wrap.append(card);
   wrap.addEventListener("click", (e) => {
     if (e.target === wrap) close();

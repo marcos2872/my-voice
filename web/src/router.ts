@@ -28,27 +28,35 @@ export async function renderRoute() {
   cleanup = null;
   view.textContent = "";
   onNavigate?.(path);
+  document.body.dataset.busy = "1";
+  view.setAttribute("aria-busy", "true");
 
-  for (const entry of routes) {
-    const m = entry.path.exec(path);
-    if (!m) continue;
-    try {
-      const result = await entry.render(view, m.groups ?? {}, new URLSearchParams(location.search));
-      if (typeof result === "function") cleanup = result;
-    } catch (e) {
-      view.append(
-        h(
-          "div",
-          { class: "card error-card" },
-          h("strong", { text: "Não consegui abrir esta tela" }),
-          h("p", { class: "hint", text: e instanceof Error ? e.message : String(e) }),
-        ),
-      );
+  try {
+    for (const entry of routes) {
+      const m = entry.path.exec(path);
+      if (!m) continue;
+      try {
+        const result = await entry.render(view, m.groups ?? {}, new URLSearchParams(location.search));
+        if (typeof result === "function") cleanup = result;
+      } catch (e) {
+        view.append(
+          h(
+            "div",
+            { class: "card error-card", role: "alert" },
+            h("strong", { text: "Não consegui abrir esta tela" }),
+            h("p", { class: "hint", text: e instanceof Error ? e.message : String(e) }),
+            h("button", { type: "button", class: "btn", onclick: () => void renderRoute() }, "Tentar de novo"),
+          ),
+        );
+      }
+      return;
     }
-    return;
-  }
 
-  view.append(h("div", { class: "card" }, h("strong", { text: "Página não encontrada" }), h("p", { class: "hint", text: path })));
+    view.append(h("div", { class: "card" }, h("strong", { text: "Página não encontrada" }), h("p", { class: "hint", text: path })));
+  } finally {
+    delete document.body.dataset.busy;
+    view.removeAttribute("aria-busy");
+  }
 }
 
 export function go(path: string, replace = false) {

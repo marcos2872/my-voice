@@ -9,10 +9,11 @@ import { selectOptions } from "./shared";
 
 export async function render(view: HTMLElement) {
   setTitle("");
-  let query = "";
-  let sort = "updated";
-  let favorites = false;
-  let archived = false;
+  const params = new URLSearchParams(location.search);
+  let query = params.get("q") ?? "";
+  let sort = params.get("sort") ?? "updated";
+  let favorites = params.get("fav") === "1";
+  let archived = params.get("arch") === "1";
 
   const grid = h("div", { class: "voice-grid" });
   const count = h("span", { class: "hint", text: "" });
@@ -25,7 +26,8 @@ export async function render(view: HTMLElement) {
 
   const search = h("input", {
     type: "search",
-    placeholder: "Buscar por nome ou descrição",
+    placeholder: "Buscar por nome ou descrição…",
+    "aria-label": "Buscar por nome ou descrição",
     oninput: (e: Event) => {
       query = (e.target as HTMLInputElement).value;
       void load();
@@ -44,6 +46,7 @@ export async function render(view: HTMLElement) {
       sort = v;
       void load();
     },
+    "Ordenar vozes",
   );
 
   const toggle = (label: string, initial: boolean, apply: (v: boolean) => void) => {
@@ -60,7 +63,7 @@ export async function render(view: HTMLElement) {
     h(
       "div",
       { class: "page-head" },
-      h("div", {}, h("div", { class: "eyebrow", text: "biblioteca" }), h("h2", { text: "Vozes" })),
+      h("div", {}, h("h2", { text: "Vozes" })),
       btn("+ Criar voz", () => createVoice(load), { class: "primary" }),
     ),
     h("p", {
@@ -96,25 +99,26 @@ function card(v: Voice, reload: () => Promise<void>) {
       .catch(fail);
   });
   star.classList.toggle("on", !!v.favorite);
+  star.setAttribute("aria-pressed", String(!!v.favorite));
 
   return h(
-    "a",
-    { class: "voice-card", href: `/vozes/${v.id}`, "data-link": "" },
+    "div",
+    { class: "voice-card" },
     h(
-      "div",
-      { class: "voice-top" },
-      h("span", { class: "avatar", text: initials(v.name) }),
-      star,
+      "a",
+      { class: "voice-open", href: `/vozes/${v.id}`, "data-link": "" },
+      h("div", { class: "voice-top" }, h("span", { class: "avatar", "aria-hidden": "true", text: initials(v.name) })),
+      h("strong", { class: "voice-name", text: v.name }),
+      h("span", { class: "hint", text: `${v.type === "clonada" ? "Clonada" : v.type} · ${v.lang}` }),
+      h("p", { class: "hint", text: v.description || "Sem descrição." }),
+      h(
+        "div",
+        { class: "voice-foot" },
+        h("span", { class: "hint", text: v.lastUsedAt ? `Usada em ${fmtDay(v.lastUsedAt)}` : v.uses ? `${v.uses} usos` : "Ainda não utilizada" }),
+        h("span", { class: "link", text: "Abrir detalhe" }),
+      ),
     ),
-    h("strong", { class: "voice-name", text: v.name }),
-    h("span", { class: "hint", text: `${v.type === "clonada" ? "Clonada" : v.type} · ${v.lang}` }),
-    h("p", { class: "hint", text: v.description || "Sem descrição." }),
-    h(
-      "div",
-      { class: "voice-foot" },
-      h("span", { class: "hint", text: v.lastUsedAt ? `Última utilização em ${fmtDay(v.lastUsedAt)}` : v.uses ? `${v.uses} usos` : "Ainda não utilizada" }),
-      h("span", { class: "link", text: "Abrir detalhe" }),
-    ),
+    star,
   );
 }
 

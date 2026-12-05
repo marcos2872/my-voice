@@ -87,7 +87,7 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
     );
   }
 
-  const speedSelect = selectOptions(speeds.map((s) => [s.id, s.label]), String(meta.speed ?? "normal"));
+  const speedSelect = selectOptions(speeds.map((s) => [s.id, s.label]), String(meta.speed ?? "normal"), undefined, "Velocidade");
 
   const projectSel = selectOptions(projectPairs(projects), audio.projectId ?? "", (v) => {
     void api.audios
@@ -103,7 +103,6 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
       h(
         "div",
         {},
-        h("div", { class: "eyebrow", text: "áudio gerado" }),
         h("h2", { text: audio.title }),
         h(
           "p",

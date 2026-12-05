@@ -15,7 +15,7 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
   const voice = await api.voices.get(params.id);
   const used = await api.audios.list({ voiceId: voice.id, limit: 5 });
 
-  const seedInput = h("input", { type: "number", placeholder: "aleatório", value: voice.seed ? String(voice.seed) : "" });
+  const seedInput = h("input", { type: "number", placeholder: "aleatório", "aria-label": "seed da prévia", value: voice.seed ? String(voice.seed) : "" });
   const previewStatus = h("span", { class: "muted", text: "" });
   const previewBtn = btn("Gerar prévia", () => void preview(), { class: "primary" });
 
@@ -50,7 +50,6 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
       h(
         "div",
         {},
-        h("div", { class: "eyebrow", text: `${voice.type} · ${voice.lang}` }),
         h("h2", { text: voice.name }),
         h("p", { class: "hint", text: voice.description || "Sem descrição." }),
         h("p", {
@@ -99,14 +98,10 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
           voice.hasRef
             ? h(
                 "div",
-                {},
-                h("audio", { src: api.voices.refUrl(voice.id), controls: true, class: "w-full" }),
-                h(
-                  "div",
-                  { class: "row spread" },
-                  h("span", { class: "hint", text: voice.refMs ? `${(voice.refMs / 1000).toFixed(1)}s de referência` : "referência carregada" }),
-                  h("span", { class: "tag", text: "amostra" }),
-                ),
+                { class: "row" },
+                btn("▶ Ouvir amostra", () => playUrl(api.voices.refUrl(voice.id), voice.name, "amostra de referência"), { class: "ghost" }),
+                h("span", { class: "hint", text: voice.refMs ? `${(voice.refMs / 1000).toFixed(1)}s de referência` : "referência carregada" }),
+                h("span", { class: "tag", text: "amostra" }),
               )
             : h("p", { class: "hint", text: "Sem amostra carregada." }),
           field("Transcrição da referência", transcription, "corrigir aqui melhora a clonagem"),

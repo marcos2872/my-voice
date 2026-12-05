@@ -2,15 +2,16 @@
 
 import { api, type Project } from "../store";
 import { setTitle } from "../layout";
-import { empty, h } from "../ui";
+import { go } from "../router";
+import { btn, empty, h } from "../ui";
 import { audioRow, projectPairs, selectOptions } from "./shared";
 
 export async function render(view: HTMLElement, _params: Record<string, string>, query: URLSearchParams) {
   setTitle("");
   const [projects] = await Promise.all([api.projects.list()]);
-  let kind = "";
+  let kind = query.get("kind") ?? "";
   let projectId = query.get("project") ?? "";
-  let text = "";
+  let text = query.get("q") ?? "";
 
   const list = h("div", { class: "list" });
   const count = h("span", { class: "hint", text: "" });
@@ -18,21 +19,36 @@ export async function render(view: HTMLElement, _params: Record<string, string>,
   const load = async () => {
     const items = await api.audios.list({ kind, projectId, q: text, limit: 100 });
     count.textContent = `${items.length} áudio${items.length === 1 ? "" : "s"}`;
+    const next = new URLSearchParams();
+    if (text) next.set("q", text);
+    if (kind) next.set("kind", kind);
+    if (projectId) next.set("project", projectId);
+    const qs = next.toString();
+    history.replaceState(null, "", `/historico${qs ? `?${qs}` : ""}`);
     list.replaceChildren(
       ...(items.length
         ? items.map((item) => audioRow(item, items, () => void load()))
-        : [empty("Nada por aqui com esses filtros.")]),
+        : [
+            h(
+              "div",
+              { class: "row" },
+              empty("Nada por aqui com esses filtros."),
+              btn("Limpar filtros", () => go("/historico"), { class: "ghost small" }),
+            ),
+          ]),
     );
   };
 
   view.append(
-    h("div", { class: "page-head" }, h("div", {}, h("div", { class: "eyebrow", text: "acervo" }), h("h2", { text: "Histórico" })), count),
+    h("div", { class: "page-head" }, h("div", {}, h("h2", { text: "Histórico" })), count),
     h(
       "div",
       { class: "toolbar" },
       h("input", {
         type: "search",
-        placeholder: "Buscar no título ou no texto",
+        placeholder: "Buscar no título ou no texto…",
+        "aria-label": "Buscar no título ou no texto",
+        value: text,
         oninput: (e: Event) => {
           text = (e.target as HTMLInputElement).value;
           void load();
@@ -50,11 +66,17 @@ export async function render(view: HTMLElement, _params: Record<string, string>,
           kind = v;
           void load();
         },
+        "Tipo de áudio",
       ),
-      selectOptions(projectPairs(projects as Project[]), projectId, (v) => {
-        projectId = v;
-        void load();
-      }),
+      selectOptions(
+        projectPairs(projects as Project[]),
+        projectId,
+        (v) => {
+          projectId = v;
+          void load();
+        },
+        "Projeto",
+      ),
     ),
     list,
   );

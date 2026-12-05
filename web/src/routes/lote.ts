@@ -34,7 +34,7 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
   const addBox = h(
     "div",
     { class: "card row" },
-    h("input", { type: "text", placeholder: "nova fala…", class: "grow", id: "new-line" }),
+    h("input", { type: "text", placeholder: "nova fala…", class: "grow", id: "new-line", "aria-label": "nova fala" }),
     btn("+ Adicionar fala", () => void add(), { class: "ghost" }),
   );
 
@@ -61,7 +61,6 @@ export async function render(view: HTMLElement, params: Record<string, string>) 
       h(
         "div",
         {},
-        h("div", { class: "eyebrow", text: "lote" }),
         h("h2", { text: batch.name }),
         h("p", { class: "hint" }, statusChip(batch.status), ` ${batch.total} falas · ${fmtDate(batch.createdAt)}`),
       ),
