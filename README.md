@@ -31,8 +31,9 @@ Na pasta do projeto:
 cp .env.example .env
 ```
 
-Abra o `.env` e deixe **um** bloco de motor descomentado (o `cpu` já vem ativo). Depois é
-só:
+Abra o `.env` e deixe **um** bloco de motor descomentado (o `cpu` já vem ativo). Os nomes
+válidos são só `cpu`, `vulkan`, `cuda`, `sglang` e `mock`: qualquer outro valor sobe
+apenas a interface, e a UI mostra `motor offline (sem conexão)`. Depois é só:
 
 ```bash
 docker compose up --build
