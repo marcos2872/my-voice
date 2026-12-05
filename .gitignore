@@ -7,3 +7,4 @@ models/
 
 # acervo do estúdio (SQLite + WAVs)
 data/
+audios/
