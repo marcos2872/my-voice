@@ -241,9 +241,7 @@ function ensure() {
   });
   for (const event of ["play", "pause", "ended"]) audio.addEventListener(event, paintTransport);
   for (const event of ["timeupdate", "durationchange", "loadedmetadata", "seeked"]) audio.addEventListener(event, tick);
-  audio.addEventListener("ended", () => {
-    if (queue.length > 1) step(1);
-  });
+  // sem avanço automático ao terminar: a fila só anda pelos botões ⏮/⏭
   new ResizeObserver(() => draw()).observe(wave);
 }
 
