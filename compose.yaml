@@ -1,8 +1,8 @@
 name: my-voice
 
 # web: Vite com hot reload (HMR atravessa o container)
-# tts-*: escolha UM motor por perfil -> docker compose --profile <cpu|vulkan|cuda|sglang|mock> up
-#        e ajuste TTS_URL no .env para o nome do serviço escolhido.
+# tts-*: escolha UM motor no .env (COMPOSE_PROFILES=cpu|vulkan|cuda|sglang|mock) e rode
+#        `docker compose up`; ajuste TTS_URL no .env para o serviço escolhido.
 
 services:
   api:

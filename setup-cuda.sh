@@ -136,29 +136,32 @@ fi
 # --------------------------------------------------------------- stack do projeto
 if [ "$SETUP_ONLY" -eq 1 ]; then
   ok "setup concluído (--setup-only: stack não foi iniciado)"
-  printf '\nPara subir: docker compose --profile cuda up -d --build\n'
+  printf '\nPara subir: docker compose up -d --build (com COMPOSE_PROFILES=cuda no .env)\n'
   exit 0
 fi
 
 if [ -f .env ]; then
+  # deixa o .env apontando para o cuda: o compose lê COMPOSE_PROFILES, sem --profile
+  sed -i 's/^#\?COMPOSE_PROFILES=.*/COMPOSE_PROFILES=cuda/' .env
+  sed -i 's|^#\?TTS_URL=.*|TTS_URL=http://tts-cuda:8080|' .env
+  grep -q '^COMPOSE_PROFILES=' .env || printf 'COMPOSE_PROFILES=cuda\n' >> .env
+  grep -q '^TTS_URL=' .env || printf 'TTS_URL=http://tts-cuda:8080\n' >> .env
   grep -q '^VITE_TTS_ENGINE=audiocpp' .env \
     || warn ".env não tem VITE_TTS_ENGINE=audiocpp (o payload do front ficaria errado)."
-  grep -q '^TTS_URL=http://tts-cuda:8080' .env \
-    || warn ".env não aponta TTS_URL para http://tts-cuda:8080."
 fi
 
 info "subindo o stack com o perfil cuda (api + web + tts-cuda)"
 info "o primeiro boot baixa ~5,1 GB de pesos no serviço 'weights'"
-$DOCKER compose --profile cuda up -d --build
+$DOCKER compose up -d --build
 
 info "estado dos containers"
-$DOCKER compose --profile cuda ps
+$DOCKER compose ps
 
 printf '\n'
 ok "stack iniciado"
 printf '  UI   → http://localhost:5173\n'
 printf '  api  → http://127.0.0.1:8787/api/health\n'
 printf '\nAcompanhar o motor:\n'
-printf '  docker compose --profile cuda logs -f weights\n'
-printf '  docker compose --profile cuda logs -f tts-cuda\n'
+printf '  docker compose logs -f weights\n'
+printf '  docker compose logs -f tts-cuda\n'
 printf '\nLembrete: 4 GB de VRAM podem não bastar para o Higgs q8_0 em CUDA (OOM).\n'

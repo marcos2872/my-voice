@@ -31,34 +31,35 @@ Na pasta do projeto:
 cp .env.example .env
 ```
 
-**Sem GPU** (UI + api + motor falso, ótimo para mexer na interface):
+Abra o `.env` e deixe **um** bloco de motor descomentado (o `cpu` já vem ativo). Depois é
+só:
 
 ```bash
-docker compose --profile mock up --build
+docker compose up --build
 # http://localhost:5173
 ```
 
-**Com o modelo de verdade** (escolha um perfil):
-
-```bash
-# AMD (Vulkan) — ajuste os GIDs do /dev/dri se precisar
-RENDER_GID=$(getent group render | cut -d: -f3) \
-VIDEO_GID=$(getent group video | cut -d: -f3) \
-TTS_URL=http://tts-vulkan:8080 docker compose --profile vulkan up --build
-
-# NVIDIA (CUDA, GGUF)
-TTS_URL=http://tts-cuda:8080 docker compose --profile cuda up --build
-
-# CPU (mais lento)
-TTS_URL=http://tts-cpu:8080 docker compose --profile cpu up --build
-
-# NVIDIA com o método oficial
-TTS_URL=http://tts-sglang:8000 docker compose --profile sglang up --build
-```
+O motor vem de `COMPOSE_PROFILES` no `.env` — não precisa de `--profile` na linha de
+comando. Para trocar de motor: comente o bloco atual, descomente o outro e rode o mesmo
+comando.
 
 Os pesos (**5,1 GB**, q8_0) são baixados **automaticamente** na primeira subida pelo
 serviço `weights`, com retomada se o download cair. O primeiro áudio demora mais
 (carregamento do modelo); os seguintes saem em segundos.
+
+### Qual motor escolher
+
+| Bloco no `.env` | Hardware | VRAM / RAM | O que esperar |
+|---|---|---|---|
+| `cpu` | qualquer máquina, sem GPU | ~8 GB de RAM livre | roda em qualquer lugar; o mais lento |
+| `vulkan` | AMD com Vulkan/RADV | 8–12 GB de VRAM | `audio.cpp` q8_0 na GPU; ajuste `RENDER_GID`/`VIDEO_GID` |
+| `cuda` | NVIDIA + driver e Container Toolkit/CDI | 8–12 GB de VRAM | o mais rápido do `audio.cpp` |
+| `sglang` | NVIDIA (método oficial da Boson) | 16–24 GB de VRAM | bf16 de referência; melhor em lote |
+| `mock` | nada | — | só a interface, sem pesos |
+
+O q8_0 ocupa ~6 GB de VRAM com áudio curto e ~9 GB com texto longo; o `sglang` carrega o
+bf16 (~8,5 GB) mais o KV cache. GPU de 4 GB (ex.: Quadro T1000) tende a estourar a VRAM
+em CUDA mesmo com a GPU visível ao Docker — nesse caso use `cpu`.
 
 ### GPU NVIDIA no Docker (CUDA)
 
@@ -75,15 +76,8 @@ spec CDI em `/etc/cdi/nvidia.yaml`, testa a GPU e sobe o perfil `cuda`:
                                  # (derruba os outros containers do host)
 ```
 
-O script pede `sudo` e é idempotente; ele não reinicia o Docker por padrão. Antes de
-subir, confira que o `.env` aponta para o motor certo
-(`VITE_TTS_ENGINE=audiocpp` e `TTS_URL=http://tts-cuda:8080`).
-
-> [!NOTE]
-> VRAM importa: o Higgs q8_0 chega a ~6 GB (áudio curto) e ~9 GB (longo) em CUDA, e o
-> repositório só publica `q8_0` e `bf16`. Em GPUs com 4 GB (ex.: Quadro T1000) a
-> geração tende a falhar por OOM mesmo com a GPU visível ao Docker — nesse caso use o
-> perfil `cpu`.
+O script pede `sudo` e é idempotente; ele não reinicia o Docker por padrão. O script sobe
+com o perfil `cuda` de qualquer forma, mesmo que o `.env` esteja em outro bloco.
 
 Fora do container: `cd server && npm install && npm run dev` (api em `:8787`) e
 `cd web && npm install && npm run dev` (`:5173`, proxies para a api e o motor).

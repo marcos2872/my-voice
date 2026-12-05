@@ -20,6 +20,6 @@ referência, controle de estilo/tom/velocidade, lotes, multi-falante e acervo em
 
 ## Atalhos
 
-- Subir tudo sem GPU: `docker compose --profile mock up --build` → <http://localhost:5173>
+- Subir tudo: `docker compose up --build` (motor escolhido em `COMPOSE_PROFILES` no `.env`) → <http://localhost:5173>
 - Testes: `cd web && npm test` · `cd server && npm run smoke`
 - Contrato do motor (OpenAI-compatible): `POST /v1/audio/speech`, `GET /health`

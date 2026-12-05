@@ -39,8 +39,9 @@ Node), ambas lidas do `.env` pelo compose, mais as do **motor**.
 | `RENDER_GID` / `VIDEO_GID` | Grupos do `/dev/dri` do host | `105` / `39` | `vulkan` |
 
 Perfis: `mock`, `cpu`, `vulkan`, `cuda`, `sglang` — o `web` e a `api` sobem sempre,
-o motor é escolhido por perfil. `TTS_URL` precisa apontar para o serviço do perfil
-escolhido (`http://tts-vulkan:8080`, `http://mock:8080`…).
+o motor é escolhido por `COMPOSE_PROFILES` no `.env` (`docker compose up` sem `--profile`).
+`TTS_URL` precisa apontar para o serviço do perfil escolhido
+(`http://tts-vulkan:8080`, `http://mock:8080`…).
 
 Nos perfis GGUF (`cpu`, `cuda`, `vulkan`) o serviço `weights` roda antes do motor e baixa
 `TTS_MODEL_FILE` para `./models`; o motor espera o arquivo aparecer. `TTS_FORCE_DOWNLOAD=1`
