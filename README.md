@@ -21,6 +21,8 @@
 - **Qualquer GPU ou CPU**: `audio.cpp` (GGUF) em CPU, AMD (Vulkan) ou NVIDIA (CUDA), ou
   SGLang-Omni no método oficial da Boson.
 
+![Tela Gerar: fala com tags de emoção e prosódia, voz e ajustes à direita e o player em fita com a forma de onda real do áudio](docs/img/estudio.png)
+
 ## Como rodar
 
 Requisitos: Docker (ou podman + compose) e ~6 GB de disco para o modelo.
